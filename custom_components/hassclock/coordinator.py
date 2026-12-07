@@ -1,4 +1,4 @@
-"""Dual-mode coordinator for HassClock (Phone Companion + Standalone HA Alarm)."""
+"""Dual-mode coordinator for HassClock (Phone Companion + Standalone HA Alarm, protocol v2)."""
 
 from __future__ import annotations
 
@@ -7,12 +7,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 import logging
+import time as py_time
 from typing import Any
 import uuid
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -32,6 +33,10 @@ from .const import (
     CONF_MODE,
     CONF_NAME,
     CONF_PERSON_ENTITY,
+    CONF_PHYSICAL_BUTTON_DOUBLE,
+    CONF_PHYSICAL_BUTTON_ENTITY,
+    CONF_PHYSICAL_BUTTON_LONG,
+    CONF_PHYSICAL_BUTTON_SINGLE,
     CONF_PRE_ALARM_MINUTES,
     CONF_PRE_SCRIPT,
     CONF_SKIP_CONDITION_ENTITY,
@@ -119,9 +124,18 @@ def compute_next_trigger(
     return candidate
 
 
+def _classify_button_press(event_type: str) -> str:
+    ev = (event_type or "").lower()
+    if any(k in ev for k in ("double", "2_press", "multi_press_2")):
+        return "double"
+    if any(k in ev for k in ("long", "hold")):
+        return "long"
+    return "single"
+
+
 @dataclass
 class PhoneAlarmRecord:
-    """Mirror of an alarm synced from the HassClock Android app."""
+    """Full mirror of an alarm synced from the HassClock Android app (protocol v1 & v2)."""
 
     alarm_id: str
     hour: int
@@ -130,12 +144,31 @@ class PhoneAlarmRecord:
     enabled: bool = True
     label: str = ""
     skip_next: bool = False
+    speaker_type: str = "phone"
     speaker: str = ""
     speaker_entity_id: str = ""
+    volume: int = 65
+    volume_ramp_seconds: int = 15
+    sound_source: str = "system_alarm"
+    sound_uri: str = ""
+    sound_title: str = ""
+    sound_media_type: str = "playlist"
+    shuffle: bool = False
     wake_up_light: bool = False
     wake_up_duration: int = 15
-    volume: int = 65
-    sound_title: str = ""
+    wake_up_lights: list[str] = field(default_factory=list)
+    wake_up_areas: list[str] = field(default_factory=list)
+    wake_up_ct_enabled: bool = True
+    wake_up_start_kelvin: int = 2200
+    wake_up_end_kelvin: int = 4000
+    snooze_minutes: int = 9
+    pre_alarm_minutes: int = 0
+    only_when_home: bool = False
+    skip_condition_entity: str = ""
+    skip_condition_state: str = ""
+    ha_on_ring_entity: str = ""
+    ha_on_dismiss_entity: str = ""
+    nfc_tag_id: str = ""
 
     @property
     def formatted_time(self) -> str:
@@ -151,35 +184,114 @@ class PhoneAlarmRecord:
             "enabled": self.enabled,
             "label": self.label,
             "skip_next": self.skip_next,
+            "speaker_type": self.speaker_type,
             "speaker": self.speaker,
             "speaker_entity_id": self.speaker_entity_id,
+            "volume": self.volume,
+            "volume_ramp_seconds": self.volume_ramp_seconds,
+            "sound_source": self.sound_source,
+            "sound_uri": self.sound_uri,
+            "sound_title": self.sound_title,
+            "sound_media_type": self.sound_media_type,
+            "shuffle": self.shuffle,
             "wake_up_light": self.wake_up_light,
             "wake_up_duration": self.wake_up_duration,
-            "volume": self.volume,
-            "sound_title": self.sound_title,
+            "wake_up_lights": list(self.wake_up_lights),
+            "wake_up_areas": list(self.wake_up_areas),
+            "wake_up_ct_enabled": self.wake_up_ct_enabled,
+            "wake_up_start_kelvin": self.wake_up_start_kelvin,
+            "wake_up_end_kelvin": self.wake_up_end_kelvin,
+            "snooze_minutes": self.snooze_minutes,
+            "pre_alarm_minutes": self.pre_alarm_minutes,
+            "only_when_home": self.only_when_home,
+            "skip_condition_entity": self.skip_condition_entity,
+            "skip_condition_state": self.skip_condition_state,
+            "ha_on_ring_entity": self.ha_on_ring_entity,
+            "ha_on_dismiss_entity": self.ha_on_dismiss_entity,
+            "nfc_tag_id": self.nfc_tag_id,
         }
+
+    def apply_patch(self, patch: dict[str, Any]) -> None:
+        if "hour" in patch:
+            self.hour = max(0, min(23, int(patch["hour"])))
+        if "minute" in patch:
+            self.minute = max(0, min(59, int(patch["minute"])))
+        if "days" in patch and isinstance(patch["days"], list):
+            self.days = [int(d) for d in patch["days"] if 1 <= int(d) <= 7]
+        if "enabled" in patch:
+            self.enabled = bool(patch["enabled"])
+        if "label" in patch:
+            self.label = str(patch["label"] or "")
+        if "skip_next" in patch:
+            self.skip_next = bool(patch["skip_next"])
+        if "speaker_type" in patch:
+            self.speaker_type = str(patch["speaker_type"] or "phone")
+        if "speaker" in patch:
+            self.speaker = str(patch["speaker"] or "")
+        if "speaker_entity_id" in patch:
+            self.speaker_entity_id = str(patch["speaker_entity_id"] or "")
+            if self.speaker_entity_id and "speaker_type" not in patch:
+                self.speaker_type = "ha_speaker"
+            elif not self.speaker_entity_id and "speaker_type" not in patch:
+                self.speaker_type = "phone"
+        if "volume" in patch:
+            self.volume = max(5, min(100, int(patch["volume"])))
+        if "volume_ramp_seconds" in patch:
+            self.volume_ramp_seconds = max(0, min(120, int(patch["volume_ramp_seconds"])))
+        if "sound_source" in patch:
+            self.sound_source = str(patch["sound_source"] or "system_alarm")
+        if "sound_uri" in patch:
+            self.sound_uri = str(patch["sound_uri"] or "")
+        if "sound_title" in patch:
+            self.sound_title = str(patch["sound_title"] or "")
+        if "sound_media_type" in patch:
+            self.sound_media_type = str(patch["sound_media_type"] or "playlist")
+        if "shuffle" in patch:
+            self.shuffle = bool(patch["shuffle"])
+        if "wake_up_light" in patch:
+            self.wake_up_light = bool(patch["wake_up_light"])
+        if "wake_up_duration" in patch:
+            self.wake_up_duration = max(1, min(60, int(patch["wake_up_duration"])))
+        if "wake_up_lights" in patch and isinstance(patch["wake_up_lights"], list):
+            self.wake_up_lights = [str(x) for x in patch["wake_up_lights"] if str(x).strip()]
+        if "wake_up_areas" in patch and isinstance(patch["wake_up_areas"], list):
+            self.wake_up_areas = [str(x) for x in patch["wake_up_areas"] if str(x).strip()]
+        if "wake_up_ct_enabled" in patch:
+            self.wake_up_ct_enabled = bool(patch["wake_up_ct_enabled"])
+        if "wake_up_start_kelvin" in patch:
+            self.wake_up_start_kelvin = max(1800, min(6500, int(patch["wake_up_start_kelvin"])))
+        if "wake_up_end_kelvin" in patch:
+            self.wake_up_end_kelvin = max(1800, min(6500, int(patch["wake_up_end_kelvin"])))
+        if "snooze_minutes" in patch:
+            self.snooze_minutes = max(1, min(60, int(patch["snooze_minutes"])))
+        if "pre_alarm_minutes" in patch:
+            self.pre_alarm_minutes = max(0, min(120, int(patch["pre_alarm_minutes"])))
+        if "only_when_home" in patch:
+            self.only_when_home = bool(patch["only_when_home"])
+        if "skip_condition_entity" in patch:
+            self.skip_condition_entity = str(patch["skip_condition_entity"] or "")
+        if "skip_condition_state" in patch:
+            self.skip_condition_state = str(patch["skip_condition_state"] or "")
+        if "ha_on_ring_entity" in patch:
+            self.ha_on_ring_entity = str(patch["ha_on_ring_entity"] or "")
+        if "ha_on_dismiss_entity" in patch:
+            self.ha_on_dismiss_entity = str(patch["ha_on_dismiss_entity"] or "")
+        if "nfc_tag_id" in patch:
+            self.nfc_tag_id = str(patch["nfc_tag_id"] or "")
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PhoneAlarmRecord:
-        return cls(
+        rec = cls(
             alarm_id=str(data.get("id") or data.get("alarm_id") or ""),
             hour=max(0, min(23, int(data.get("hour", 7)))),
             minute=max(0, min(59, int(data.get("minute", 0)))),
-            days=[int(d) for d in (data.get("days") or []) if 1 <= int(d) <= 7],
-            enabled=bool(data.get("enabled", True)),
-            label=str(data.get("label") or ""),
-            skip_next=bool(data.get("skip_next", False)),
-            speaker=str(data.get("speaker") or ""),
-            speaker_entity_id=str(data.get("speaker_entity_id") or ""),
-            wake_up_light=bool(data.get("wake_up_light", False)),
-            wake_up_duration=int(data.get("wake_up_duration", 15)),
-            volume=int(data.get("volume", 65)),
-            sound_title=str(data.get("sound_title") or ""),
         )
+        rec.apply_patch(data)
+        return rec
 
 
 class HassClockCoordinator:
-    """Manages state, bidirectional webhook sync, and standalone 3-phase alarm execution."""
+    """Manages state, bidirectional protocol v2 webhook sync, and standalone 3-phase alarm execution."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
@@ -204,9 +316,27 @@ class HassClockCoordinator:
         self.next_alarm_meta: dict[str, Any] = {}
         self.dynamic_offset_minutes: int = 0
 
-        # Companion mode state
+        # Protocol v2 shared state (Companion & Standalone)
         self.phone_alarms: dict[str, PhoneAlarmRecord] = {}
         self.pending_commands: list[dict[str, Any]] = []
+        self.device_settings: dict[str, Any] = {
+            "turn_off_dnd_on_alarm": True,
+            "person_entity": self.person_entity,
+            "physical_button_enabled": bool(self._cfg(CONF_PHYSICAL_BUTTON_ENTITY, "")),
+            "physical_button_entity": str(self._cfg(CONF_PHYSICAL_BUTTON_ENTITY, "") or ""),
+            "physical_button_single": str(self._cfg(CONF_PHYSICAL_BUTTON_SINGLE, "snooze") or "snooze"),
+            "physical_button_double": str(self._cfg(CONF_PHYSICAL_BUTTON_DOUBLE, "snooze_short") or "snooze_short"),
+            "physical_button_long": str(self._cfg(CONF_PHYSICAL_BUTTON_LONG, "dismiss") or "dismiss"),
+            "physical_button_timers": True,
+        }
+        self.phone_timers: list[dict[str, Any]] = []
+        self.world_clocks: list[dict[str, Any]] = []
+        self.stopwatch: dict[str, Any] = {
+            "running": False,
+            "elapsed_ms": 0,
+            "started_at_ms": 0,
+            "laps": [],
+        }
 
         # Standalone mode state
         raw_time = str(self._cfg(CONF_ALARM_TIME, "07:00"))
@@ -220,6 +350,7 @@ class HassClockCoordinator:
         self._main_alarm_started_for: str = ""
         self._running_tasks: set[asyncio.Task[Any]] = set()
         self._tick_unsub: CALLBACK_TYPE | None = None
+        self._btn_unsub: CALLBACK_TYPE | None = None
 
         self._listeners: list[Callable[[], None]] = []
         self._alarm_list_listeners: list[Callable[[], None]] = []
@@ -272,7 +403,6 @@ class HassClockCoordinator:
         if isinstance(stored, dict):
             self.status = stored.get("status", STATUS_IDLE)
             if self.status == STATUS_RINGING:
-                # Never resume stale ringing state across an HA restart
                 self.status = STATUS_IDLE
             self.bedtime_active = bool(stored.get("bedtime_active", False))
             self.device_name = str(stored.get("device_name") or "")
@@ -280,6 +410,14 @@ class HassClockCoordinator:
             self.person_entity = str(stored.get("person_entity") or self.person_entity)
             self.pending_commands = list(stored.get("pending_commands") or [])
             self.next_alarm_meta = dict(stored.get("next_alarm_meta") or {})
+            if isinstance(stored.get("device_settings"), dict):
+                self.device_settings.update(stored["device_settings"])
+            if isinstance(stored.get("phone_timers"), list):
+                self.phone_timers = list(stored["phone_timers"])
+            if isinstance(stored.get("world_clocks"), list):
+                self.world_clocks = list(stored["world_clocks"])
+            if isinstance(stored.get("stopwatch"), dict):
+                self.stopwatch.update(stored["stopwatch"])
             if stored.get("next_alarm_iso"):
                 self.next_alarm_dt = dt_util.parse_datetime(stored["next_alarm_iso"])
             if stored.get("last_sync_iso"):
@@ -304,12 +442,44 @@ class HassClockCoordinator:
             self._tick_unsub = async_track_time_interval(
                 self.hass, self._async_standalone_tick, timedelta(seconds=15)
             )
+            self._setup_standalone_button_listener()
         self._notify(alarms_changed=bool(self.phone_alarms))
+
+    def _setup_standalone_button_listener(self) -> None:
+        if self._btn_unsub is not None:
+            self._btn_unsub()
+            self._btn_unsub = None
+        btn_ent = str(
+            self.device_settings.get("physical_button_entity")
+            or self._cfg(CONF_PHYSICAL_BUTTON_ENTITY, "")
+            or ""
+        ).strip()
+        if not btn_ent or not self.device_settings.get("physical_button_enabled", True):
+            return
+
+        async def _on_button(event: Event) -> None:
+            if not self.is_ringing:
+                return
+            new_st = event.data.get("new_state")
+            if new_st is None or new_st.state in ("unknown", "unavailable", ""):
+                return
+            ev_type = str(new_st.attributes.get("event_type") or new_st.state or "")
+            press = _classify_button_press(ev_type)
+            action = str(self.device_settings.get(f"physical_button_{press}", "off") or "off").lower()
+            if action == "dismiss":
+                await self.async_dismiss()
+            elif action in ("snooze", "snooze_short"):
+                await self.async_snooze(override_minutes=5 if action == "snooze_short" else None)
+
+        self._btn_unsub = async_track_state_change_event(self.hass, [btn_ent], _on_button)
 
     async def async_unload(self) -> None:
         if self._tick_unsub is not None:
             self._tick_unsub()
             self._tick_unsub = None
+        if self._btn_unsub is not None:
+            self._btn_unsub()
+            self._btn_unsub = None
         for task in list(self._running_tasks):
             task.cancel()
         self._running_tasks.clear()
@@ -323,6 +493,10 @@ class HassClockCoordinator:
                 "app_version": self.app_version,
                 "person_entity": self.person_entity,
                 "pending_commands": self.pending_commands,
+                "device_settings": self.device_settings,
+                "phone_timers": self.phone_timers,
+                "world_clocks": self.world_clocks,
+                "stopwatch": self.stopwatch,
                 "next_alarm_iso": self.next_alarm_dt.isoformat() if self.next_alarm_dt else None,
                 "next_alarm_meta": self.next_alarm_meta,
                 "last_sync_iso": self.last_sync.isoformat() if self.last_sync else None,
@@ -339,11 +513,11 @@ class HassClockCoordinator:
         )
 
     # ------------------------------------------------------------------
-    # Companion Mode (Phone <-> Home Assistant bidirectional webhook)
+    # Companion Mode (Phone <-> Home Assistant bidirectional webhook v2)
     # ------------------------------------------------------------------
 
     async def async_handle_webhook(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Process an incoming JSON payload from HassClock Android and return pending HA commands."""
+        """Process incoming JSON from HassClock Android (protocol v1/v2) and return pending commands."""
         event = str(payload.get("event") or "sync").lower()
         self.last_sync = dt_util.now()
         if payload.get("device_name"):
@@ -356,7 +530,6 @@ class HassClockCoordinator:
             self.bedtime_active = bool(payload["bedtime_active"])
         self.active_alarm_id = str(payload.get("active_alarm_id") or "")
 
-        # Update status & active phase from phone lifecycle event
         if event == "pre_alarm":
             self.status = STATUS_PRE_ALARM
             self.active_phase = PHASE_PRE_ALARM
@@ -378,7 +551,6 @@ class HassClockCoordinator:
         elif event == "sync" and self.status == STATUS_DISMISSED:
             self.status = STATUS_IDLE
 
-        # Parse next alarm
         next_obj = payload.get("next_alarm") if isinstance(payload.get("next_alarm"), dict) else payload
         if next_obj.get("has_alarm") and next_obj.get("iso"):
             self.next_alarm_dt = dt_util.parse_datetime(str(next_obj["iso"]))
@@ -393,29 +565,36 @@ class HassClockCoordinator:
             self.next_alarm_dt = None
             self.next_alarm_meta = {}
 
-        # Sync full alarm list (only when no pending un-acknowledged mutations would be clobbered)
         alarms_changed = False
-        raw_alarms = payload.get("alarms")
-        if isinstance(raw_alarms, list) and not self.pending_commands:
-            new_map: dict[str, PhoneAlarmRecord] = {}
-            for item in raw_alarms:
-                if not isinstance(item, dict):
-                    continue
-                rec = PhoneAlarmRecord.from_dict(item)
-                if rec.alarm_id:
-                    new_map[rec.alarm_id] = rec
-            if set(new_map.keys()) != set(self.phone_alarms.keys()):
-                alarms_changed = True
-            self.phone_alarms = new_map
+        if not self.pending_commands:
+            raw_alarms = payload.get("alarms")
+            if isinstance(raw_alarms, list):
+                new_map: dict[str, PhoneAlarmRecord] = {}
+                for item in raw_alarms:
+                    if not isinstance(item, dict):
+                        continue
+                    rec = PhoneAlarmRecord.from_dict(item)
+                    if rec.alarm_id:
+                        new_map[rec.alarm_id] = rec
+                if set(new_map.keys()) != set(self.phone_alarms.keys()):
+                    alarms_changed = True
+                self.phone_alarms = new_map
 
-        # Drain queued commands to return to the phone
+            if isinstance(payload.get("device_settings"), dict):
+                self.device_settings.update(payload["device_settings"])
+            if isinstance(payload.get("timers"), list):
+                self.phone_timers = [dict(t) for t in payload["timers"] if isinstance(t, dict)]
+            if isinstance(payload.get("world_clocks"), list):
+                self.world_clocks = [dict(c) for c in payload["world_clocks"] if isinstance(c, dict)]
+            if isinstance(payload.get("stopwatch"), dict):
+                self.stopwatch.update(payload["stopwatch"])
+
         commands_to_send = list(self.pending_commands)
         self.pending_commands.clear()
 
         await self._async_save()
         self._notify(alarms_changed=alarms_changed)
 
-        # Fire official HA bus event for all automations & Node-RED (works for non-admin phones!)
         if event in ("pre_alarm", "ringing", "snoozed", "dismissed", "bedtime_on", "bedtime_off"):
             self.hass.bus.async_fire(
                 EVENT_HASSCLOCK_ALARM,
@@ -449,12 +628,31 @@ class HassClockCoordinator:
             self.phone_alarms[aid].skip_next = False
         elif ctype == "set_label" and aid in self.phone_alarms:
             self.phone_alarms[aid].label = str(cmd.get("label") or "")
+        elif ctype == "set_days" and aid in self.phone_alarms and isinstance(cmd.get("days"), list):
+            self.phone_alarms[aid].days = [int(d) for d in cmd["days"] if 1 <= int(d) <= 7]
         elif ctype == "skip_next" and aid in self.phone_alarms:
             self.phone_alarms[aid].skip_next = bool(cmd.get("skip", True))
+        elif ctype == "update_alarm" and aid in self.phone_alarms:
+            self.phone_alarms[aid].apply_patch(cmd)
+        elif ctype == "update_settings":
+            for k in (
+                "turn_off_dnd_on_alarm",
+                "person_entity",
+                "physical_button_enabled",
+                "physical_button_entity",
+                "physical_button_single",
+                "physical_button_double",
+                "physical_button_long",
+                "physical_button_timers",
+            ):
+                if k in cmd:
+                    self.device_settings[k] = cmd[k]
+            if "person_entity" in cmd:
+                self.person_entity = str(cmd["person_entity"] or "")
         elif ctype == "create_alarm":
             new_id = aid or uuid.uuid4().hex
             cmd_with_id["alarm_id"] = new_id
-            self.phone_alarms[new_id] = PhoneAlarmRecord(
+            rec = PhoneAlarmRecord(
                 alarm_id=new_id,
                 hour=max(0, min(23, int(cmd.get("hour", 7)))),
                 minute=max(0, min(59, int(cmd.get("minute", 0)))),
@@ -462,12 +660,58 @@ class HassClockCoordinator:
                 enabled=bool(cmd.get("enabled", True)),
                 label=str(cmd.get("label") or ""),
             )
+            rec.apply_patch(cmd)
+            self.phone_alarms[new_id] = rec
             alarms_changed = True
         elif ctype == "delete_alarm" and aid in self.phone_alarms:
             del self.phone_alarms[aid]
             alarms_changed = True
+        elif ctype == "world_clock_add":
+            zid = str(cmd.get("zone_id") or "").strip()
+            city = str(cmd.get("city") or zid.split("/")[-1].replace("_", " ")).strip()
+            if zid and not any(c.get("zone_id") == zid for c in self.world_clocks):
+                self.world_clocks.append({"id": zid, "city": city, "zone_id": zid})
+        elif ctype == "world_clock_remove":
+            zid = str(cmd.get("zone_id") or "").strip()
+            self.world_clocks = [c for c in self.world_clocks if c.get("zone_id") != zid]
+        elif ctype == "timer_start":
+            tid = str(cmd.get("timer_id") or uuid.uuid4().hex[:8])
+            cmd_with_id["timer_id"] = tid
+            dur = max(1, int(cmd.get("duration_sec", 300)))
+            lbl = str(cmd.get("label") or "")
+            now_ms = int(py_time.time() * 1000)
+            updated = False
+            for t in self.phone_timers:
+                if t.get("id") == tid:
+                    t.update({"state": "running", "duration_sec": dur, "remaining_sec": dur, "ends_at_ms": now_ms + dur * 1000})
+                    if lbl:
+                        t["label"] = lbl
+                    updated = True
+                    break
+            if not updated:
+                self.phone_timers.append({
+                    "id": tid,
+                    "label": lbl,
+                    "duration_sec": dur,
+                    "remaining_sec": dur,
+                    "state": "running",
+                    "ends_at_ms": now_ms + dur * 1000,
+                })
+        elif ctype == "timer_pause":
+            tid = str(cmd.get("timer_id") or "")
+            now_ms = int(py_time.time() * 1000)
+            for t in self.phone_timers:
+                if t.get("id") == tid:
+                    rem = max(0, round((int(t.get("ends_at_ms", 0)) - now_ms) / 1000)) if t.get("state") == "running" else int(t.get("remaining_sec", 0))
+                    t.update({"state": "paused", "remaining_sec": rem, "ends_at_ms": 0})
+        elif ctype == "timer_cancel":
+            tid = str(cmd.get("timer_id") or "")
+            for t in self.phone_timers:
+                if t.get("id") == tid:
+                    t.update({"state": "idle", "remaining_sec": int(t.get("duration_sec", 0)), "ends_at_ms": 0})
+        elif ctype == "stopwatch_action":
+            self._apply_stopwatch_action(str(cmd.get("action") or ""))
         elif ctype in ("snooze", "dismiss"):
-            # Also fire instant HA event for HassClock Android's live ringing WebSocket listener!
             self.hass.bus.async_fire(
                 EVENT_HASSCLOCK_ACTION,
                 {"action": ctype, "entry_id": self.entry.entry_id, "person": self.person_entity},
@@ -476,6 +720,148 @@ class HassClockCoordinator:
         self.pending_commands.append(cmd_with_id)
         await self._async_save()
         self._notify(alarms_changed=alarms_changed)
+
+    def _apply_stopwatch_action(self, action: str) -> None:
+        now_ms = int(py_time.time() * 1000)
+        act = action.lower()
+        sw = self.stopwatch
+        running = bool(sw.get("running", False))
+        elapsed = int(sw.get("elapsed_ms", 0))
+        started = int(sw.get("started_at_ms", 0))
+        current_total = elapsed + max(0, now_ms - started) if (running and started > 0) else elapsed
+
+        if act == "start" and not running:
+            sw["running"] = True
+            sw["started_at_ms"] = now_ms
+        elif act == "pause" and running:
+            sw["running"] = False
+            sw["elapsed_ms"] = current_total
+            sw["started_at_ms"] = 0
+        elif act == "lap" and (running or current_total > 0):
+            laps = list(sw.get("laps") or [])
+            laps.append(current_total)
+            sw["laps"] = laps[-50:]
+        elif act == "reset":
+            sw["running"] = False
+            sw["elapsed_ms"] = 0
+            sw["started_at_ms"] = 0
+            sw["laps"] = []
+
+    async def async_stopwatch_action(self, action: str) -> None:
+        if self.is_companion:
+            await self.async_queue_command({"type": "stopwatch_action", "action": action})
+            return
+        self._apply_stopwatch_action(action)
+        await self._async_save()
+        self._notify()
+
+    async def async_world_clock_action(self, action: str, zone_id: str, city: str = "") -> None:
+        zid = zone_id.strip()
+        if not zid:
+            return
+        c_name = (city or zid.split("/")[-1].replace("_", " ")).strip()
+        if self.is_companion:
+            if action == "add":
+                await self.async_queue_command({"type": "world_clock_add", "zone_id": zid, "city": c_name})
+            elif action == "remove":
+                await self.async_queue_command({"type": "world_clock_remove", "zone_id": zid})
+            return
+        if action == "add" and not any(c.get("zone_id") == zid for c in self.world_clocks):
+            self.world_clocks.append({"id": zid, "city": c_name, "zone_id": zid})
+        elif action == "remove":
+            self.world_clocks = [c for c in self.world_clocks if c.get("zone_id") != zid]
+        await self._async_save()
+        self._notify()
+
+    async def async_update_settings(self, settings_patch: dict[str, Any]) -> None:
+        if self.is_companion:
+            await self.async_queue_command({"type": "update_settings", **settings_patch})
+            return
+        for k in (
+            "turn_off_dnd_on_alarm",
+            "person_entity",
+            "physical_button_enabled",
+            "physical_button_entity",
+            "physical_button_single",
+            "physical_button_double",
+            "physical_button_long",
+            "physical_button_timers",
+        ):
+            if k in settings_patch:
+                self.device_settings[k] = settings_patch[k]
+        if "person_entity" in settings_patch:
+            self.person_entity = str(settings_patch["person_entity"] or "")
+        # Persist key options to ConfigEntry options too when available
+        new_opts = dict(self.entry.options)
+        if "person_entity" in settings_patch:
+            new_opts[CONF_PERSON_ENTITY] = self.person_entity
+        if "physical_button_entity" in settings_patch:
+            new_opts[CONF_PHYSICAL_BUTTON_ENTITY] = str(settings_patch["physical_button_entity"] or "")
+        if "physical_button_single" in settings_patch:
+            new_opts[CONF_PHYSICAL_BUTTON_SINGLE] = str(settings_patch["physical_button_single"] or "snooze")
+        if "physical_button_double" in settings_patch:
+            new_opts[CONF_PHYSICAL_BUTTON_DOUBLE] = str(settings_patch["physical_button_double"] or "snooze_short")
+        if "physical_button_long" in settings_patch:
+            new_opts[CONF_PHYSICAL_BUTTON_LONG] = str(settings_patch["physical_button_long"] or "dismiss")
+        if hasattr(self.hass, "config_entries") and hasattr(self.hass.config_entries, "async_update_entry"):
+            self.hass.config_entries.async_update_entry(self.entry, options=new_opts)
+        else:
+            self.entry.options = new_opts
+        self._setup_standalone_button_listener()
+        await self._async_save()
+        self._notify()
+
+    async def async_update_standalone_alarm(self, patch: dict[str, Any]) -> None:
+        """Allow full standalone alarm settings editing directly from the Lovelace card."""
+        if "enabled" in patch:
+            self.standalone_enabled = bool(patch["enabled"])
+            if not self.standalone_enabled:
+                self.standalone_skip_until = None
+                await self.async_dismiss()
+        if "hour" in patch:
+            self.standalone_hour = max(0, min(23, int(patch["hour"])))
+            self.standalone_skip_until = None
+        if "minute" in patch:
+            self.standalone_minute = max(0, min(59, int(patch["minute"])))
+            self.standalone_skip_until = None
+        if patch.get("skip_next") is True:
+            await self.async_skip_next()
+        elif patch.get("skip_next") is False:
+            self.standalone_skip_until = None
+
+        new_opts = dict(self.entry.options)
+        opt_map = {
+            "days": (CONF_DAYS, lambda v: [int(d) for d in v if 1 <= int(d) <= 7]),
+            "speaker_entity_id": (CONF_MEDIA_PLAYER, lambda v: str(v or "")),
+            "sound_uri": (CONF_MEDIA_URI, lambda v: str(v or "")),
+            "sound_media_type": (CONF_MEDIA_TYPE, lambda v: str(v or "playlist")),
+            "volume": (CONF_TARGET_VOLUME, lambda v: round(max(5, min(100, int(v))) / 100.0, 2)),
+            "volume_ramp_seconds": (CONF_VOLUME_RAMP_SECONDS, lambda v: max(0, min(120, int(v)))),
+            "wake_up_lights": (CONF_LIGHTS, lambda v: [str(x) for x in v if str(x).strip()]),
+            "wake_up_duration": (CONF_PRE_ALARM_MINUTES, lambda v: max(0, min(60, int(v)))),
+            "snooze_minutes": (CONF_SNOOZE_MINUTES, lambda v: max(1, min(30, int(v)))),
+            "skip_condition_entity": (CONF_SKIP_CONDITION_ENTITY, lambda v: str(v or "")),
+            "skip_condition_state": (CONF_SKIP_CONDITION_STATE, lambda v: str(v or "")),
+            "ha_on_ring_entity": (CONF_MAIN_SCRIPT, lambda v: str(v or "")),
+            "ha_on_dismiss_entity": (CONF_PRE_SCRIPT, lambda v: str(v or "")),
+        }
+        changed_opts = False
+        for key, (conf_key, conv) in opt_map.items():
+            if key in patch:
+                new_opts[conf_key] = conv(patch[key])
+                changed_opts = True
+        if "wake_up_light" in patch and not patch["wake_up_light"]:
+            new_opts[CONF_PRE_ALARM_MINUTES] = 0
+            changed_opts = True
+        if changed_opts:
+            if hasattr(self.hass, "config_entries") and hasattr(self.hass.config_entries, "async_update_entry"):
+                self.hass.config_entries.async_update_entry(self.entry, options=new_opts)
+            else:
+                self.entry.options = new_opts
+
+        self._recompute_standalone_next()
+        await self._async_save()
+        self._notify()
 
     # ------------------------------------------------------------------
     # Standalone HA Alarm Mode (runs 100% natively in Home Assistant)
@@ -581,7 +967,6 @@ class HassClockCoordinator:
     async def _async_standalone_tick(self, now: datetime) -> None:
         if not self.standalone_enabled:
             return
-        # Handle snooze re-trigger
         if self.status == STATUS_SNOOZED and self._snooze_until and now >= self._snooze_until:
             self._snooze_until = None
             await self._async_start_main_alarm(is_test=False)
@@ -590,7 +975,6 @@ class HassClockCoordinator:
         if self.status in (STATUS_RINGING, STATUS_SNOOZED):
             return
 
-        # 1. Check whether the currently scheduled trigger just fell due BEFORE advancing it
         scheduled = self.next_alarm_dt
         if scheduled is not None and scheduled <= now <= scheduled + timedelta(minutes=2):
             key = scheduled.strftime("%Y-%m-%dT%H:%M")
@@ -607,18 +991,15 @@ class HassClockCoordinator:
                 self._notify()
                 return
 
-        # 2. Recompute next trigger (picks up weather frost offset changes or past triggers)
         self._recompute_standalone_next()
         nxt = self.next_alarm_dt
         if nxt is None:
             return
 
-        # Reset transient dismissed/skipped status back to idle once the alarm window passes
         if self.status in (STATUS_DISMISSED, STATUS_SKIPPED) and (nxt - now) > timedelta(minutes=5):
             self.status = STATUS_IDLE
             self._notify()
 
-        # 3. Check sunrise pre-alarm window
         key = nxt.strftime("%Y-%m-%dT%H:%M")
         pre_min = int(self._cfg(CONF_PRE_ALARM_MINUTES, 15) or 0)
         lights = list(self._cfg(CONF_LIGHTS, []) or [])
@@ -699,7 +1080,9 @@ class HassClockCoordinator:
         )
         main_script = str(self._cfg(CONF_MAIN_SCRIPT, "") or "").strip()
         if main_script and not is_test:
-            await self.hass.services.async_call("script", "turn_on", {"entity_id": main_script})
+            domain = main_script.split(".")[0] if "." in main_script else "script"
+            svc = "turn_on" if domain in ("script", "scene", "input_boolean", "switch") else "turn_on"
+            await self.hass.services.async_call(domain, svc, {"entity_id": main_script})
 
         player = str(self._cfg(CONF_MEDIA_PLAYER, "") or "").strip()
         media_uri = str(self._cfg(CONF_MEDIA_URI, "") or "").strip()
@@ -742,7 +1125,6 @@ class HassClockCoordinator:
                     )
                 )
 
-        # Optional delayed TTS or Assist Satellite voice announcement
         tts_ent = str(self._cfg(CONF_TTS_ENTITY, "") or "").strip()
         assist_sat = str(self._cfg(CONF_ASSIST_SATELLITE, "") or "").strip()
         tts_msg = str(self._cfg(CONF_TTS_MESSAGE, "") or "").strip()
@@ -754,7 +1136,6 @@ class HassClockCoordinator:
                 )
             )
 
-        # Optional escalation phase (anti-oversleep)
         esc_min = int(self._cfg(CONF_ESCALATION_MINUTES, 0) or 0)
         if esc_min > 0 and not is_test:
             self._track_task(self.hass.async_create_task(self._async_escalation(esc_min)))
@@ -827,7 +1208,7 @@ class HassClockCoordinator:
         if self.status == STATUS_RINGING:
             await self.async_dismiss()
 
-    async def async_snooze(self) -> None:
+    async def async_snooze(self, override_minutes: int | None = None) -> None:
         if self.is_companion:
             await self.async_queue_command({"type": "snooze"})
             return
@@ -838,7 +1219,7 @@ class HassClockCoordinator:
         player = str(self._cfg(CONF_MEDIA_PLAYER, "") or "").strip()
         if player:
             await self.hass.services.async_call("media_player", "media_stop", {"entity_id": player})
-        snz_min = int(self._cfg(CONF_SNOOZE_MINUTES, 9) or 9)
+        snz_min = override_minutes if override_minutes is not None else int(self._cfg(CONF_SNOOZE_MINUTES, 9) or 9)
         self.snooze_count += 1
         self.status = STATUS_SNOOZED
         self.active_phase = PHASE_NONE

@@ -209,6 +209,44 @@ def test_companion_webhook_sync_events_and_bidirectional_queue() -> None:
         assert coord.status == STATUS_DISMISSED
         assert coord.snooze_count == 0
 
+        # Protocol v2: full update_alarm (speaker, volume, lights, days), update_settings (button), world clock, timer, stopwatch
+        await coord.async_queue_command(
+            {
+                "type": "update_alarm",
+                "alarm_id": "a1",
+                "speaker_entity_id": "media_player.bedroom",
+                "speaker": "Bedroom Speaker",
+                "volume": 55,
+                "wake_up_light": True,
+                "wake_up_duration": 20,
+                "wake_up_lights": ["light.bedroom_lamp"],
+                "snooze_minutes": 7,
+            }
+        )
+        assert coord.phone_alarms["a1"].speaker_entity_id == "media_player.bedroom"
+        assert coord.phone_alarms["a1"].volume == 55
+        assert coord.phone_alarms["a1"].wake_up_lights == ["light.bedroom_lamp"]
+        assert coord.phone_alarms["a1"].snooze_minutes == 7
+
+        await coord.async_update_settings(
+            {
+                "physical_button_enabled": True,
+                "physical_button_entity": "event.bedroom_button",
+                "physical_button_single": "snooze",
+                "physical_button_long": "dismiss",
+            }
+        )
+        assert coord.device_settings["physical_button_entity"] == "event.bedroom_button"
+
+        await coord.async_world_clock_action("add", "Asia/Tokyo", "Tokyo")
+        assert any(c["zone_id"] == "Asia/Tokyo" for c in coord.world_clocks)
+        await coord.async_stopwatch_action("start")
+        assert coord.stopwatch["running"] is True
+        await coord.async_stopwatch_action("lap")
+        assert len(coord.stopwatch["laps"]) == 1
+        await coord.async_stopwatch_action("reset")
+        assert coord.stopwatch["running"] is False and coord.stopwatch["laps"] == []
+
     asyncio.run(_run())
 
 
@@ -364,7 +402,7 @@ def test_manifest_and_all_five_translations_valid_and_complete() -> None:
     strings = json.loads((base / "custom_components/hassclock/strings.json").read_text(encoding="utf-8"))
     manifest = json.loads((base / "custom_components/hassclock/manifest.json").read_text(encoding="utf-8"))
     assert manifest["domain"] == "hassclock"
-    assert manifest["version"] == "0.2.1"
+    assert manifest["version"] == "0.3.0"
     assert "hass-clock-integration" in manifest["documentation"]
 
     def _keys(d: dict[str, Any], prefix: str = "") -> set[str]:

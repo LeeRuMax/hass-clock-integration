@@ -2,6 +2,17 @@
 
 All notable changes to **HassClock for Home Assistant** (`LeeRuMax/hass-clock-integration`) are documented here.
 
+## [0.3.0] - 2026-12-07
+### Added
+- **Full Bidirectional Alarm & Device Settings Editor right inside `custom:hassclock-card`:**
+  - Expand any alarm (Phone Companion *or* Standalone HA) to edit **speaker** (live HA `media_player.*` picker + Phone), **volume slider**, **media/playlist URI**, **wake-up lights** (multi-select HA `light.*` chips + sunrise duration), **repeat days**, **snooze minutes**, **only-when-home**, **auto-skip condition**, and **on-ring / on-dismiss HA actions**.
+  - Expand device settings (`⚙`) to configure **physical HA button** (`event.*` / `input_button.*` / `sensor.*_action` + 1× / 2× / long press actions — also supported natively on Standalone HA alarms!), linked **person**, and **Android DND-off**.
+- **3 New Dedicated Lovelace Cards (4 separate cards total, mirroring HassClock's tabs, all in 5 languages EN/NL/DE/FR/ES):**
+  - **`custom:hassclock-timers-card`** — built directly on **native Home Assistant `timer.*` entities** (live countdown, Start/Pause/+1m/Stop, quick presets) + synced HassClock phone timers side by side.
+  - **`custom:hassclock-worldclock-card`** — automatically combines **native HA `worldclock` sensors**, synced HassClock phone cities, and custom IANA timezones with live `+ Add city` sync.
+  - **`custom:hassclock-stopwatch-card`** — interactive stopwatch with lap/split table that works standalone or synced with HassClock Android.
+- **Protocol v2 bidirectional sync** (100% backwards-compatible with `protocol: 1` / HassClock `v0.5.5–v0.6.0`) + new services: `hassclock.update_settings`, `hassclock.timer_action`, `hassclock.world_clock_action`, `hassclock.stopwatch_action`.
+
 ## [0.2.1] - 2026-12-07
 ### Fixed
 - **Mobile-safe time editing in `custom:hassclock-card`:** Replaced native `<input type="time">` (which fails to open in some Android Companion App WebViews) with a built-in inline time stepper (`−/+` hours & minutes + Save/Cancel) and standard `<select>` dropdowns in the **+ Add alarm** form — consistent 24-hour display across Android, iOS, desktop, and wall tablets.

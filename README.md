@@ -99,16 +99,32 @@ Create as many independent smart alarms as you like (e.g. *Guest Room*, *Kids Ro
 
 ---
 
-## Custom Lovelace Card (`custom:hassclock-card`)
+## Custom Lovelace Cards (4 Dedicated Cards)
 
-`hassclock-card` is bundled and auto-registered by this integration.
+`hass-clock-integration` automatically registers **4 separate, independent Lovelace cards** (all 5-language localized in EN, NL, DE, FR, ES with visual card editors) — pick only the cards you want on each dashboard:
 
-### Adding the Card (Visual Editor)
+| Card | Type | Built on HA Native + HassClock |
+| --- | --- | --- |
+| **HassClock Alarms** | `custom:hassclock-card` | Full alarm list, mobile-safe inline time stepper, **expandable full settings editor** (speaker, volume, media URI, wake-up lights, sunrise duration, repeat days, snooze, skip condition, ring/dismiss actions), **device physical-button settings**, ringing Snooze/Dismiss banner, and + Add / Test alarm. |
+| **HassClock Timers** | `custom:hassclock-timers-card` | Controls **all native Home Assistant `timer.*` entities** directly (`start`, `pause`, `+1m`, `cancel`, quick presets) **and** shows synced HassClock phone timers side by side. |
+| **HassClock World Clock** | `custom:hassclock-worldclock-card` | Auto-discovers **native HA `worldclock` sensors**, synced cities from HassClock Android, and custom IANA timezones, with live day/night icon, offset, and `+ Add city` sync. |
+| **HassClock Stopwatch** | `custom:hassclock-stopwatch-card` | Smooth centisecond stopwatch with lap/split table — works 100% standalone or synced with HassClock Android. |
+
+<p align="center">
+  <img src="docs/screenshots/card-settings-drawer-dark.png" alt="Full inline alarm settings editor (speaker, volume, wake-up lights, actions)" width="420" />
+  <img src="docs/screenshots/card-timers-dark.png" alt="HassClock Timers card controlling native HA timer entities and phone timers" width="420" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/card-worldclock-dark.png" alt="HassClock World Clock card" width="420" />
+  <img src="docs/screenshots/card-stopwatch-dark.png" alt="HassClock Stopwatch card with lap splits" width="420" />
+</p>
+
+### Adding Any Card (Visual Editor)
 1. Open any Home Assistant dashboard → **Edit dashboard** → **Add card**.
-2. Search for **HassClock** and click it.
-3. By default, the card **auto-discovers all HassClock devices** (both Phone Companion and Standalone HA alarms) — zero YAML needed!
+2. Search for **HassClock** — choose **HassClock Alarms**, **HassClock Timers**, **HassClock World Clock**, or **HassClock Stopwatch**.
+3. Zero YAML required: every card auto-discovers its entities!
 
-### Configuration Options
+### `custom:hassclock-card` (Alarms) Options
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -122,34 +138,36 @@ Create as many independent smart alarms as you like (e.g. *Guest Room*, *Kids Ro
 | `show_meta` | `boolean` | `true` | Show repeat days, label, speaker name, and sunrise icon under each alarm time. |
 | `show_delete_button` | `boolean` | `false` | Show a trash button on Phone Companion alarms to delete them from HA. |
 
-### YAML Examples
+### YAML Examples (All 4 Cards)
 
-**1. Whole household (zero-config auto-discovery):**
+**Alarms (zero-config auto-discovery with full settings editing):**
 ```yaml
 type: custom:hassclock-card
 title: Alarm Clocks
 ```
 
-**2. Single person / bedroom panel (compact, no header):**
+**Timers (native HA `timer.*` + synced phone timers + quick presets):**
 ```yaml
-type: custom:hassclock-card
-title: ""
-compact: true
-entities:
-  - sensor.hassclock_alex_status
-show_delete_button: true
+type: custom:hassclock-timers-card
+title: Timers
+show_phone_timers: true
+show_presets: true
 ```
 
-**3. Wall tablet / family overview (show phone + guest room HA alarm):**
+**World Clock (native HA `worldclock` + synced phone cities + extra IANA zones):**
 ```yaml
-type: custom:hassclock-card
-title: Morning Schedule
-entities:
-  - sensor.hassclock_alex_status
-  - sensor.hassclock_guest_room_status
-show_add_button: true
-show_skip_button: true
-show_test_button: true
+type: custom:hassclock-worldclock-card
+title: World Clock
+cities:
+  - Europe/London
+  - America/New_York
+  - Asia/Tokyo
+```
+
+**Stopwatch (standalone or synced):**
+```yaml
+type: custom:hassclock-stopwatch-card
+title: Stopwatch
 ```
 
 ---

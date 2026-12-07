@@ -75,8 +75,22 @@ class HassClockStatusSensor(_HassClockBaseSensor):
                     "enabled": c.standalone_enabled,
                     "label": c.name,
                     "skip_next": bool(c.standalone_skip_until),
+                    "speaker_type": "ha_speaker" if c._cfg("media_player", "") else "phone",
                     "speaker": str(c._cfg("media_player", "") or ""),
-                    "wake_up_light": bool(c._cfg("lights", [])),
+                    "speaker_entity_id": str(c._cfg("media_player", "") or ""),
+                    "volume": round(float(c._cfg("target_volume", 0.45) or 0.45) * 100),
+                    "volume_ramp_seconds": int(c._cfg("volume_ramp_seconds", 20) or 0),
+                    "sound_uri": str(c._cfg("media_uri", "") or ""),
+                    "sound_media_type": str(c._cfg("media_type", "playlist") or "playlist"),
+                    "wake_up_light": bool(c._cfg("lights", [])) and int(c._cfg("pre_alarm_minutes", 15) or 0) > 0,
+                    "wake_up_duration": int(c._cfg("pre_alarm_minutes", 15) or 15),
+                    "wake_up_lights": list(c._cfg("lights", []) or []),
+                    "snooze_minutes": int(c._cfg("snooze_minutes", 9) or 9),
+                    "only_when_home": bool(c._cfg("person_entity", "")),
+                    "skip_condition_entity": str(c._cfg("skip_condition_entity", "") or ""),
+                    "skip_condition_state": str(c._cfg("skip_condition_state", "") or ""),
+                    "ha_on_ring_entity": str(c._cfg("main_script", "") or ""),
+                    "ha_on_dismiss_entity": str(c._cfg("pre_script", "") or ""),
                     "dynamic_offset_minutes": c.dynamic_offset_minutes,
                 }
             ]
@@ -93,7 +107,12 @@ class HassClockStatusSensor(_HassClockBaseSensor):
             "next_alarm": c.next_alarm_dt.isoformat() if c.next_alarm_dt else None,
             "last_sync": c.last_sync.isoformat() if c.last_sync else None,
             "pending_commands": len(c.pending_commands),
+            "dynamic_offset_minutes": c.dynamic_offset_minutes,
             "alarms": alarms,
+            "device_settings": dict(c.device_settings),
+            "timers": list(c.phone_timers),
+            "world_clocks": list(c.world_clocks),
+            "stopwatch": dict(c.stopwatch),
         }
 
 

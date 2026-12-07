@@ -55,7 +55,7 @@ delete_alarm:
 
 set_alarm:
   name: Update alarm
-  description: Toggle, reschedule, rename, or skip an alarm (works for both companion and standalone entries).
+  description: Update any alarm setting (time, days, speaker, volume, lights, sunrise, snooze, skip condition, actions) for both Companion phones and Standalone HA alarms.
   fields:
     entry_id:
       name: Entry ID
@@ -81,6 +81,10 @@ set_alarm:
         number:
           min: 0
           max: 59
+    days:
+      name: Repeat days (1=Mon .. 7=Sun)
+      selector:
+        object:
     label:
       name: Label
       selector:
@@ -89,6 +93,172 @@ set_alarm:
       name: Skip next
       selector:
         boolean:
+    speaker_type:
+      name: Speaker type (phone / ha_speaker / spotify_connect)
+      selector:
+        text:
+    speaker_entity_id:
+      name: Speaker entity
+      selector:
+        entity:
+          domain: media_player
+    volume:
+      name: Volume (%)
+      selector:
+        number:
+          min: 5
+          max: 100
+    sound_uri:
+      name: Media / playlist URI
+      selector:
+        text:
+    wake_up_light:
+      name: Wake-up light enabled
+      selector:
+        boolean:
+    wake_up_duration:
+      name: Wake-up sunrise duration (minutes)
+      selector:
+        number:
+          min: 1
+          max: 60
+    wake_up_lights:
+      name: Wake-up light entities
+      selector:
+        object:
+    snooze_minutes:
+      name: Snooze duration (minutes)
+      selector:
+        number:
+          min: 1
+          max: 60
+    only_when_home:
+      name: Only when home
+      selector:
+        boolean:
+    skip_condition_entity:
+      name: Skip condition entity
+      selector:
+        text:
+    skip_condition_state:
+      name: Skip condition state
+      selector:
+        text:
+    ha_on_ring_entity:
+      name: Action entity on ring
+      selector:
+        text:
+    ha_on_dismiss_entity:
+      name: Action entity on dismiss
+      selector:
+        text:
+
+update_settings:
+  name: Update device settings
+  description: Update physical HA button, person, and local Do Not Disturb settings for a HassClock companion phone or standalone HA alarm.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    person_entity:
+      name: Person entity
+      selector:
+        entity:
+          domain: person
+    turn_off_dnd_on_alarm:
+      name: Turn off Android DND on alarm
+      selector:
+        boolean:
+    physical_button_enabled:
+      name: Physical HA button enabled
+      selector:
+        boolean:
+    physical_button_entity:
+      name: Physical button entity
+      selector:
+        text:
+    physical_button_single:
+      name: Single press action (off / snooze / snooze_short / dismiss)
+      selector:
+        text:
+    physical_button_double:
+      name: Double press action (off / snooze / snooze_short / dismiss)
+      selector:
+        text:
+    physical_button_long:
+      name: Long press action (off / snooze / snooze_short / dismiss)
+      selector:
+        text:
+    physical_button_timers:
+      name: Also control ringing timers
+      selector:
+        boolean:
+
+timer_action:
+  name: Control companion phone timer
+  description: Start, pause, or cancel a countdown timer on a paired HassClock phone.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    action:
+      name: Action (start / pause / cancel)
+      required: true
+      selector:
+        text:
+    timer_id:
+      name: Timer ID
+      selector:
+        text:
+    duration_sec:
+      name: Duration (seconds)
+      selector:
+        number:
+          min: 1
+          max: 86400
+    label:
+      name: Label
+      selector:
+        text:
+
+world_clock_action:
+  name: Manage world clock cities
+  description: Add or remove a world clock timezone (synced with companion phone or stored on standalone entry).
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    action:
+      name: Action (add / remove)
+      required: true
+      selector:
+        text:
+    zone_id:
+      name: IANA Timezone (e.g. America/New_York)
+      required: true
+      selector:
+        text:
+    city:
+      name: Display city name
+      selector:
+        text:
+
+stopwatch_action:
+  name: Control stopwatch
+  description: Start, pause, record a lap, or reset the HassClock stopwatch.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    action:
+      name: Action (start / pause / lap / reset)
+      required: true
+      selector:
+        text:
 
 snooze:
   name: Snooze active alarm

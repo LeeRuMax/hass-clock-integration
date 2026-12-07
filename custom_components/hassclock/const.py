@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "hassclock"
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 
 # Modes: both work completely standalone AND complement each other bidirectionally
 MODE_COMPANION = "companion"    # Syncs bidirectionally with HassClock Android app via webhook
@@ -40,6 +40,10 @@ CONF_FROST_THRESHOLD = "frost_threshold"
 CONF_FROST_OFFSET_MINUTES = "frost_offset_minutes"
 CONF_PRE_SCRIPT = "pre_script"
 CONF_MAIN_SCRIPT = "main_script"
+CONF_PHYSICAL_BUTTON_ENTITY = "physical_button_entity"
+CONF_PHYSICAL_BUTTON_SINGLE = "physical_button_single"
+CONF_PHYSICAL_BUTTON_DOUBLE = "physical_button_double"
+CONF_PHYSICAL_BUTTON_LONG = "physical_button_long"
 
 # Alarm statuses & phases
 STATUS_IDLE = "idle"

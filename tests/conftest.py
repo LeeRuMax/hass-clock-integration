@@ -80,6 +80,7 @@ def _ensure_stubs() -> None:
     # homeassistant.core
     core = types.ModuleType("homeassistant.core")
     core.CALLBACK_TYPE = Any  # type: ignore[attr-defined]
+    core.Event = Any  # type: ignore[attr-defined]
     core.HomeAssistant = Any  # type: ignore[attr-defined]
     core.ServiceCall = Any  # type: ignore[attr-defined]
     core.callback = lambda fn: fn  # type: ignore[attr-defined]
@@ -135,6 +136,7 @@ def _ensure_stubs() -> None:
     # homeassistant.helpers.event
     ev = types.ModuleType("homeassistant.helpers.event")
     ev.async_track_time_interval = lambda hass, action, interval: (lambda: None)  # type: ignore[attr-defined]
+    ev.async_track_state_change_event = lambda hass, entities, action: (lambda: None)  # type: ignore[attr-defined]
     sys.modules["homeassistant.helpers.event"] = ev
 
     # homeassistant.helpers.storage

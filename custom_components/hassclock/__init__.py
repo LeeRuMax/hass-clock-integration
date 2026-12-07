@@ -112,41 +112,62 @@ async def _async_register_services(hass: HomeAssistant) -> None:
         coord = _resolve_coordinator(hass, call.data.get("entry_id"))
         if not coord:
             return
+        patch = {k: v for k, v in call.data.items() if k not in ("entry_id", "alarm_id")}
+        if not patch:
+            return
         if coord.is_companion:
             aid = str(call.data.get("alarm_id") or "")
             if not aid:
                 return
-            if "enabled" in call.data:
-                await coord.async_queue_command(
-                    {"type": "set_enabled", "alarm_id": aid, "enabled": bool(call.data["enabled"])}
-                )
-            if "hour" in call.data and "minute" in call.data:
-                await coord.async_queue_command(
-                    {
-                        "type": "set_time",
-                        "alarm_id": aid,
-                        "hour": int(call.data["hour"]),
-                        "minute": int(call.data["minute"]),
-                    }
-                )
-            if "label" in call.data:
-                await coord.async_queue_command(
-                    {"type": "set_label", "alarm_id": aid, "label": str(call.data["label"])}
-                )
-            if "skip_next" in call.data:
-                await coord.async_queue_command(
-                    {"type": "skip_next", "alarm_id": aid, "skip": bool(call.data["skip_next"])}
-                )
+            # Use compact legacy commands for simple single-field edits (keeps protocol v1 compatibility),
+            # and full update_alarm for rich/multi-field alarm settings edits!
+            if set(patch.keys()) == {"enabled"}:
+                await coord.async_queue_command({"type": "set_enabled", "alarm_id": aid, "enabled": bool(patch["enabled"])})
+            elif set(patch.keys()) == {"hour", "minute"}:
+                await coord.async_queue_command({"type": "set_time", "alarm_id": aid, "hour": int(patch["hour"]), "minute": int(patch["minute"])})
+            elif set(patch.keys()) == {"label"}:
+                await coord.async_queue_command({"type": "set_label", "alarm_id": aid, "label": str(patch["label"])})
+            elif set(patch.keys()) == {"skip_next"}:
+                await coord.async_queue_command({"type": "skip_next", "alarm_id": aid, "skip": bool(patch["skip_next"])})
+            else:
+                await coord.async_queue_command({"type": "update_alarm", "alarm_id": aid, **patch})
         else:
-            if "enabled" in call.data:
-                await coord.async_set_standalone_enabled(bool(call.data["enabled"]))
-            if "hour" in call.data and "minute" in call.data:
-                from datetime import time as dt_time
-                await coord.async_set_standalone_time(
-                    dt_time(int(call.data["hour"]), int(call.data["minute"]))
-                )
-            if call.data.get("skip_next"):
-                await coord.async_skip_next()
+            await coord.async_update_standalone_alarm(patch)
+
+    async def handle_update_settings(call: ServiceCall) -> None:
+        coord = _resolve_coordinator(hass, call.data.get("entry_id"))
+        if not coord:
+            return
+        patch = {k: v for k, v in call.data.items() if k != "entry_id"}
+        if patch:
+            await coord.async_update_settings(patch)
+
+    async def handle_timer_action(call: ServiceCall) -> None:
+        coord = _resolve_coordinator(hass, call.data.get("entry_id"))
+        if not coord or not coord.is_companion:
+            return
+        action = str(call.data.get("action") or "start").lower()
+        cmd: dict[str, Any] = {"type": f"timer_{action}"}
+        for k in ("timer_id", "duration_sec", "label"):
+            if k in call.data:
+                cmd[k] = call.data[k]
+        await coord.async_queue_command(cmd)
+
+    async def handle_world_clock_action(call: ServiceCall) -> None:
+        coord = _resolve_coordinator(hass, call.data.get("entry_id"))
+        if not coord:
+            return
+        await coord.async_world_clock_action(
+            str(call.data.get("action") or "add").lower(),
+            str(call.data.get("zone_id") or ""),
+            str(call.data.get("city") or ""),
+        )
+
+    async def handle_stopwatch_action(call: ServiceCall) -> None:
+        coord = _resolve_coordinator(hass, call.data.get("entry_id"))
+        if not coord:
+            return
+        await coord.async_stopwatch_action(str(call.data.get("action") or "start").lower())
 
     async def handle_snooze(call: ServiceCall) -> None:
         coord = _resolve_coordinator(hass, call.data.get("entry_id"))
@@ -171,6 +192,10 @@ async def _async_register_services(hass: HomeAssistant) -> None:
         schema=vol.Schema({vol.Optional("entry_id"): cv.string, vol.Required("alarm_id"): cv.string}),
     )
     hass.services.async_register(DOMAIN, "set_alarm", handle_set_alarm)
+    hass.services.async_register(DOMAIN, "update_settings", handle_update_settings)
+    hass.services.async_register(DOMAIN, "timer_action", handle_timer_action)
+    hass.services.async_register(DOMAIN, "world_clock_action", handle_world_clock_action)
+    hass.services.async_register(DOMAIN, "stopwatch_action", handle_stopwatch_action)
     hass.services.async_register(DOMAIN, "snooze", handle_snooze)
     hass.services.async_register(DOMAIN, "dismiss", handle_dismiss)
     hass.services.async_register(DOMAIN, "test_alarm", handle_test)

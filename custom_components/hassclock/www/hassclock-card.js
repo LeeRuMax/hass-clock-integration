@@ -1,264 +1,360 @@
 /**
- * HassClock Custom Lovelace Card (`custom:hassclock-card`) — v0.2.1
+ * HassClock Custom Lovelace Card Suite — v0.3.0
  * Auto-registered by the `hassclock` Home Assistant integration.
  *
- * Supports both HassClock Android Phone Companion (bidirectional sync) and
- * Standalone Home Assistant 3-phase alarms in 5 languages (EN, NL, DE, FR, ES).
- * Uses a built-in inline time stepper (no flaky native <input type="time"> in mobile WebViews).
+ * Registers 4 dedicated, independent Lovelace cards (all in 5 languages: EN, NL, DE, FR, ES):
+ *   1. custom:hassclock-card            — Alarms + Full Settings Editor (speaker, lights, buttons, actions)
+ *   2. custom:hassclock-timers-card     — Timers (native HA timer.* entities + paired phone timers)
+ *   3. custom:hassclock-worldclock-card — World Clock (native HA worldclock + paired phone cities + custom)
+ *   4. custom:hassclock-stopwatch-card  — Stopwatch (standalone + synced laps)
  */
 
 const I18N = {
   en: {
     days: ["M", "T", "W", "T", "F", "S", "S"],
-    once: "Once",
-    every_day: "Every day",
-    weekdays: "Weekdays",
-    weekend: "Weekend",
-    in_dhm: (d, h, m) => `In ${d}d ${h}h ${m}m`,
-    in_hm: (h, m) => `In ${h}h ${m}m`,
-    in_m: (m) => `In ${m}m`,
-    alarm_ringing: "Alarm ringing",
-    pre_alarm: "Sunrise pre-alarm active",
-    snooze: "Snooze",
-    dismiss: "Dismiss",
-    skipped: "Skipped",
-    skip_next: "Skip next occurrence",
-    restore_next: "Restore next occurrence",
-    delete_alarm: "Delete alarm",
-    edit_time: "Tap to change time",
-    save: "Save",
+    once: "Once", every_day: "Every day", weekdays: "Weekdays", weekend: "Weekend",
+    in_dhm: (d, h, m) => `In ${d}d ${h}h ${m}m`, in_hm: (h, m) => `In ${h}h ${m}m`, in_m: (m) => `In ${m}m`,
+    alarm_ringing: "Alarm ringing", pre_alarm: "Sunrise pre-alarm active",
+    snooze: "Snooze", dismiss: "Dismiss", skipped: "Skipped",
+    skip_next: "Skip next occurrence", restore_next: "Restore next occurrence",
+    delete_alarm: "Delete alarm", edit_time: "Tap to change time", edit_settings: "Alarm settings",
+    device_settings: "Device & button settings", save: "Save", add: "Add", cancel: "Cancel",
     waiting_sync: "Waiting for first sync from HassClock Android app...",
-    label_placeholder: "Label (optional)",
-    add: "Add",
-    cancel: "Cancel",
-    add_alarm_btn: "Add alarm to phone",
-    test_alarm_btn: "Test alarm (10s)",
-    phone: "Phone",
-    ha_badge: "HA",
-    bedtime: "Bedtime",
-    pending_sync: (n) => `${n} queued`,
-    status_idle: "Idle",
-    status_pre_alarm: "Pre-alarm",
-    status_ringing: "Ringing",
-    status_snoozed: "Snoozed",
-    status_dismissed: "Dismissed",
-    status_skipped: "Skipped",
+    label_placeholder: "Label (optional)", add_alarm_btn: "Add alarm to phone", test_alarm_btn: "Test alarm (10s)",
+    phone: "Phone", ha_badge: "HA", bedtime: "Bedtime", pending_sync: (n) => `${n} queued`,
+    status_idle: "Idle", status_pre_alarm: "Pre-alarm", status_ringing: "Ringing",
+    status_snoozed: "Snoozed", status_dismissed: "Dismissed", status_skipped: "Skipped",
     no_devices: "No HassClock devices found yet. Add HassClock in Settings → Devices & Services.",
+    // Full alarm settings labels
+    lbl_label: "Label", lbl_days: "Repeat days", lbl_speaker: "Speaker", lbl_phone_speaker: "Phone (local speaker)",
+    lbl_volume: "Volume", lbl_sound_uri: "Media / Playlist URI", lbl_wakeup: "Wake-up sunrise light",
+    lbl_sunrise_min: "Sunrise (min)", lbl_lights: "Wake-up lights", lbl_snooze_min: "Snooze (min)",
+    lbl_only_home: "Only ring when home", lbl_skip_entity: "Auto-skip entity", lbl_skip_state: "Skip state(s)",
+    lbl_on_ring: "Action on ring", lbl_on_dismiss: "Action on dismiss", lbl_none: "None",
+    // Device settings
+    lbl_person: "Person", lbl_dnd_off: "Turn off phone DND when alarm rings",
+    lbl_phys_btn: "Physical HA button (snooze / dismiss)", lbl_btn_entity: "Button entity",
+    lbl_click1: "1× click", lbl_click2: "2× click", lbl_long: "Long press",
+    act_off: "Off", act_snooze: "Snooze", act_snooze5: "5m snooze", act_dismiss: "Dismiss",
+    // Timers card
+    timers_title: "Timers", no_timers: "No timers found. Create a timer helper in HA or start a quick timer below.",
+    start: "Start", pause: "Pause", resume: "Resume", reset: "Reset", stop: "Stop",
+    quick_timer: "Quick timer", custom_min: "Minutes", target_label: "Target",
+    ha_timer_badge: "HA Timer", phone_timer_badge: "Phone", active: "Running", paused: "Paused",
+    // World clock card
+    worldclock_title: "World Clock", add_city: "Add city", same_time: "Local time",
+    no_cities: "No world clocks configured yet. Add a city below.",
+    // Stopwatch card
+    stopwatch_title: "Stopwatch", lap: "Lap", lap_col: "Lap", split_col: "Split", total_col: "Total",
+    // Visual editor
     ed_title: "Card title (leave blank to hide header)",
-    ed_entities: "Status entities (comma-separated, leave blank for auto-discover)",
+    ed_entities: "Entities (comma-separated, leave blank for auto-discover)",
     ed_compact: "Compact layout",
     ed_show_add: 'Show "+ Add alarm" button on phone devices',
     ed_show_skip: 'Show "Skip next" button on each alarm',
     ed_show_test: 'Show "Test alarm" button on standalone HA alarms',
     ed_show_meta: "Show details (days, speaker, sunrise light)",
     ed_show_delete: "Show delete button on phone alarms",
+    ed_show_phone_timers: "Include synced HassClock phone timers",
+    ed_show_presets: "Show quick timer presets",
+    ed_cities: "Extra IANA timezones (comma-separated, e.g. America/New_York, Asia/Tokyo)",
+    ed_entry: "Sync with HassClock status sensor (optional)",
   },
   nl: {
     days: ["M", "D", "W", "D", "V", "Z", "Z"],
-    once: "Eenmalig",
-    every_day: "Elke dag",
-    weekdays: "Werkdagen",
-    weekend: "Weekend",
-    in_dhm: (d, h, m) => `Over ${d} d ${h} u ${m} min`,
-    in_hm: (h, m) => `Over ${h} u ${m} min`,
-    in_m: (m) => `Over ${m} min`,
-    alarm_ringing: "Wekker gaat af",
-    pre_alarm: "Zonsopgang actief",
-    snooze: "Sluimer",
-    dismiss: "Uit",
-    skipped: "Overgeslagen",
-    skip_next: "Volgende overslaan",
-    restore_next: "Overslaan ongedaan maken",
-    delete_alarm: "Wekker verwijderen",
-    edit_time: "Tik om tijd te wijzigen",
-    save: "Opslaan",
+    once: "Eenmalig", every_day: "Elke dag", weekdays: "Werkdagen", weekend: "Weekend",
+    in_dhm: (d, h, m) => `Over ${d} d ${h} u ${m} min`, in_hm: (h, m) => `Over ${h} u ${m} min`, in_m: (m) => `Over ${m} min`,
+    alarm_ringing: "Wekker gaat af", pre_alarm: "Zonsopgang actief",
+    snooze: "Sluimer", dismiss: "Uit", skipped: "Overgeslagen",
+    skip_next: "Volgende overslaan", restore_next: "Overslaan ongedaan maken",
+    delete_alarm: "Wekker verwijderen", edit_time: "Tik om tijd te wijzigen", edit_settings: "Wekkerinstellingen",
+    device_settings: "Apparaat- & knopinstellingen", save: "Opslaan", add: "Toevoegen", cancel: "Annuleer",
     waiting_sync: "Wacht op eerste synchronisatie van de HassClock-app...",
-    label_placeholder: "Naam (optioneel)",
-    add: "Toevoegen",
-    cancel: "Annuleer",
-    add_alarm_btn: "Wekker op telefoon toevoegen",
-    test_alarm_btn: "Test wekker (10s)",
-    phone: "Telefoon",
-    ha_badge: "HA",
-    bedtime: "Bedtijd",
-    pending_sync: (n) => `${n} in wachtrij`,
-    status_idle: "Inactief",
-    status_pre_alarm: "Zonsopgang",
-    status_ringing: "Gaat af",
-    status_snoozed: "Gesluimerd",
-    status_dismissed: "Uitgezet",
-    status_skipped: "Overgeslagen",
+    label_placeholder: "Naam (optioneel)", add_alarm_btn: "Wekker op telefoon toevoegen", test_alarm_btn: "Test wekker (10s)",
+    phone: "Telefoon", ha_badge: "HA", bedtime: "Bedtijd", pending_sync: (n) => `${n} in wachtrij`,
+    status_idle: "Inactief", status_pre_alarm: "Zonsopgang", status_ringing: "Gaat af",
+    status_snoozed: "Gesluimerd", status_dismissed: "Uitgezet", status_skipped: "Overgeslagen",
     no_devices: "Nog geen HassClock-apparaten gevonden. Voeg HassClock toe via Instellingen → Apparaten en diensten.",
+    lbl_label: "Naam", lbl_days: "Herhaaldagen", lbl_speaker: "Speaker", lbl_phone_speaker: "Telefoon (eigen speaker)",
+    lbl_volume: "Volume", lbl_sound_uri: "Media / Afspeellijst URI", lbl_wakeup: "Wake-up zonsopgang",
+    lbl_sunrise_min: "Zonsopgang (min)", lbl_lights: "Wake-up lampen", lbl_snooze_min: "Sluimer (min)",
+    lbl_only_home: "Alleen thuis afgaan", lbl_skip_entity: "Auto-overslaan entiteit", lbl_skip_state: "Overslaan bij waarde",
+    lbl_on_ring: "Actie bij afgaan", lbl_on_dismiss: "Actie bij uitzetten", lbl_none: "Geen",
+    lbl_person: "Persoon", lbl_dnd_off: "Niet storen op telefoon uit bij wekker",
+    lbl_phys_btn: "Fysieke HA-knop (sluimer / stop)", lbl_btn_entity: "Knop-entiteit",
+    lbl_click1: "1× klik", lbl_click2: "2× klik", lbl_long: "Lang drukken",
+    act_off: "Uit", act_snooze: "Sluimer", act_snooze5: "5m sluimer", act_dismiss: "Stop",
+    timers_title: "Timers", no_timers: "Geen timers gevonden. Maak een timer-helper in HA of start hieronder een snelle timer.",
+    start: "Start", pause: "Pauze", resume: "Hervat", reset: "Reset", stop: "Stop",
+    quick_timer: "Snelle timer", custom_min: "Minuten", target_label: "Doel",
+    ha_timer_badge: "HA Timer", phone_timer_badge: "Telefoon", active: "Loopt", paused: "Gepauzeerd",
+    worldclock_title: "Wereldklok", add_city: "Stad toevoegen", same_time: "Lokale tijd",
+    no_cities: "Nog geen wereldklokken ingesteld. Voeg hieronder een stad toe.",
+    stopwatch_title: "Stopwatch", lap: "Ronde", lap_col: "Ronde", split_col: "Tussentijd", total_col: "Totaal",
     ed_title: "Kaarttitel (leeg laten om titel te verbergen)",
-    ed_entities: "Status-entiteiten (komma-gescheiden, leeg = automatisch vinden)",
+    ed_entities: "Entiteiten (komma-gescheiden, leeg = automatisch vinden)",
     ed_compact: "Compacte weergave",
     ed_show_add: 'Knop "+ Wekker toevoegen" op telefoons tonen',
     ed_show_skip: 'Knop "Volgende overslaan" bij elke wekker tonen',
     ed_show_test: 'Knop "Test wekker" bij zelfstandige HA-wekkers tonen',
     ed_show_meta: "Details tonen (dagen, speaker, wake-up light)",
     ed_show_delete: "Verwijderknop bij telefoonwekkers tonen",
+    ed_show_phone_timers: "Gesyncte HassClock telefoontimers meesturen",
+    ed_show_presets: "Snelle timer-presets tonen",
+    ed_cities: "Extra IANA-tijdzones (komma-gescheiden, bijv. America/New_York, Asia/Tokyo)",
+    ed_entry: "Koppel aan HassClock status-sensor (optioneel)",
   },
   de: {
     days: ["M", "D", "M", "D", "F", "S", "S"],
-    once: "Einmalig",
-    every_day: "Täglich",
-    weekdays: "Werktags",
-    weekend: "Wochenende",
-    in_dhm: (d, h, m) => `In ${d} T ${h} Std ${m} Min`,
-    in_hm: (h, m) => `In ${h} Std ${m} Min`,
-    in_m: (m) => `In ${m} Min`,
-    alarm_ringing: "Wecker klingelt",
-    pre_alarm: "Sonnenaufgang aktiv",
-    snooze: "Schlummern",
-    dismiss: "Aus",
-    skipped: "Übersprungen",
-    skip_next: "Nächsten überspringen",
-    restore_next: "Wiederherstellen",
-    delete_alarm: "Wecker löschen",
-    edit_time: "Tippen zum Ändern der Zeit",
-    save: "Speichern",
+    once: "Einmalig", every_day: "Täglich", weekdays: "Werktags", weekend: "Wochenende",
+    in_dhm: (d, h, m) => `In ${d} T ${h} Std ${m} Min`, in_hm: (h, m) => `In ${h} Std ${m} Min`, in_m: (m) => `In ${m} Min`,
+    alarm_ringing: "Wecker klingelt", pre_alarm: "Sonnenaufgang aktiv",
+    snooze: "Schlummern", dismiss: "Aus", skipped: "Übersprungen",
+    skip_next: "Nächsten überspringen", restore_next: "Wiederherstellen",
+    delete_alarm: "Wecker löschen", edit_time: "Tippen zum Ändern", edit_settings: "Weckereinstellungen",
+    device_settings: "Geräte- & Tasteneinstellungen", save: "Speichern", add: "Hinzufügen", cancel: "Abbrechen",
     waiting_sync: "Warte auf erste Synchronisation der HassClock-App...",
-    label_placeholder: "Bezeichnung (optional)",
-    add: "Hinzufügen",
-    cancel: "Abbrechen",
-    add_alarm_btn: "Wecker auf Smartphone hinzufügen",
-    test_alarm_btn: "Wecker testen (10s)",
-    phone: "Telefon",
-    ha_badge: "HA",
-    bedtime: "Schlafenszeit",
-    pending_sync: (n) => `${n} ausstehend`,
-    status_idle: "Bereit",
-    status_pre_alarm: "Sonnenaufgang",
-    status_ringing: "Klingelt",
-    status_snoozed: "Schlummert",
-    status_dismissed: "Beendet",
-    status_skipped: "Übersprungen",
-    no_devices: "Noch keine HassClock-Geräte gefunden. Füge HassClock unter Einstellungen → Geräte & Dienste hinzu.",
-    ed_title: "Kartentitel (leer lassen zum Ausblenden)",
-    ed_entities: "Status-Entitäten (kommagetrennt, leer = automatisch)",
-    ed_compact: "Kompakte Ansicht",
-    ed_show_add: 'Schaltfläche "+ Wecker hinzufügen" anzeigen',
-    ed_show_skip: 'Schaltfläche "Überspringen" pro Wecker anzeigen',
-    ed_show_test: 'Schaltfläche "Wecker testen" bei HA-Weckern anzeigen',
-    ed_show_meta: "Details anzeigen (Tage, Lautsprecher, Licht)",
-    ed_show_delete: "Löschen-Schaltfläche bei Telefonweckern anzeigen",
+    label_placeholder: "Bezeichnung (optional)", add_alarm_btn: "Wecker auf Smartphone hinzufügen", test_alarm_btn: "Wecker testen (10s)",
+    phone: "Telefon", ha_badge: "HA", bedtime: "Schlafenszeit", pending_sync: (n) => `${n} ausstehend`,
+    status_idle: "Bereit", status_pre_alarm: "Sonnenaufgang", status_ringing: "Klingelt",
+    status_snoozed: "Schlummert", status_dismissed: "Beendet", status_skipped: "Übersprungen",
+    no_devices: "Noch keine HassClock-Geräte gefunden.",
+    lbl_label: "Bezeichnung", lbl_days: "Tage", lbl_speaker: "Lautsprecher", lbl_phone_speaker: "Telefon (lokal)",
+    lbl_volume: "Lautstärke", lbl_sound_uri: "Medien / Playlist URI", lbl_wakeup: "Sonnenaufgangslicht",
+    lbl_sunrise_min: "Sonnenaufgang (Min)", lbl_lights: "Aufwachlichter", lbl_snooze_min: "Schlummern (Min)",
+    lbl_only_home: "Nur zu Hause klingeln", lbl_skip_entity: "Überspringen-Entität", lbl_skip_state: "Zustand",
+    lbl_on_ring: "Aktion beim Klingeln", lbl_on_dismiss: "Aktion beim Stoppen", lbl_none: "Keine",
+    lbl_person: "Person", lbl_dnd_off: "Nicht stören bei Wecker deaktivieren",
+    lbl_phys_btn: "Physische HA-Taste", lbl_btn_entity: "Tasten-Entität",
+    lbl_click1: "1× Klick", lbl_click2: "2× Klick", lbl_long: "Lang drücken",
+    act_off: "Aus", act_snooze: "Schlummern", act_snooze5: "5m Schlummern", act_dismiss: "Stopp",
+    timers_title: "Timer", no_timers: "Keine Timer gefunden.",
+    start: "Start", pause: "Pause", resume: "Weiter", reset: "Reset", stop: "Stopp",
+    quick_timer: "Schnelltimer", custom_min: "Minuten", target_label: "Ziel",
+    ha_timer_badge: "HA Timer", phone_timer_badge: "Telefon", active: "Läuft", paused: "Pausiert",
+    worldclock_title: "Weltuhr", add_city: "Stadt hinzufügen", same_time: "Ortszeit",
+    no_cities: "Noch keine Weltuhren konfiguriert.",
+    stopwatch_title: "Stoppuhr", lap: "Runde", lap_col: "Runde", split_col: "Zwischenzeit", total_col: "Gesamt",
+    ed_title: "Kartentitel", ed_entities: "Entitäten (kommagetrennt, leer = auto)", ed_compact: "Kompakt",
+    ed_show_add: '"+ Wecker hinzufügen" anzeigen', ed_show_skip: '"Überspringen" anzeigen',
+    ed_show_test: '"Wecker testen" anzeigen', ed_show_meta: "Details anzeigen", ed_show_delete: "Löschen anzeigen",
+    ed_show_phone_timers: "Telefon-Timer einschließen", ed_show_presets: "Schnell-Presets anzeigen",
+    ed_cities: "Zusätzliche IANA-Zeitzonen", ed_entry: "Mit HassClock-Sensor synchronisieren (optional)",
   },
   fr: {
     days: ["L", "M", "M", "J", "V", "S", "D"],
-    once: "Une fois",
-    every_day: "Tous les jours",
-    weekdays: "Semaine",
-    weekend: "Week-end",
-    in_dhm: (d, h, m) => `Dans ${d} j ${h} h ${m} min`,
-    in_hm: (h, m) => `Dans ${h} h ${m} min`,
-    in_m: (m) => `Dans ${m} min`,
-    alarm_ringing: "Réveil en cours",
-    pre_alarm: "Simulateur d'aube actif",
-    snooze: "Répéter",
-    dismiss: "Arrêter",
-    skipped: "Ignoré",
-    skip_next: "Ignorer le prochain",
-    restore_next: "Rétablir le prochain",
-    delete_alarm: "Supprimer le réveil",
-    edit_time: "Appuyer pour modifier l'heure",
-    save: "Enregistrer",
-    waiting_sync: "En attente de la première synchronisation de l'application HassClock...",
-    label_placeholder: "Libellé (optionnel)",
-    add: "Ajouter",
-    cancel: "Annuler",
-    add_alarm_btn: "Ajouter un réveil au téléphone",
-    test_alarm_btn: "Tester le réveil (10s)",
-    phone: "Téléphone",
-    ha_badge: "HA",
-    bedtime: "Coucher",
-    pending_sync: (n) => `${n} en attente`,
-    status_idle: "Inactif",
-    status_pre_alarm: "Aube",
-    status_ringing: "Sonne",
-    status_snoozed: "Reporté",
-    status_dismissed: "Arrêté",
-    status_skipped: "Ignoré",
-    no_devices: "Aucun appareil HassClock trouvé. Ajoutez HassClock dans Paramètres → Appareils et services.",
-    ed_title: "Titre de la carte (vide pour masquer)",
-    ed_entities: "Entités de statut (séparées par des virgules, vide = auto)",
-    ed_compact: "Affichage compact",
-    ed_show_add: 'Afficher "+ Ajouter un réveil" sur les téléphones',
-    ed_show_skip: 'Afficher "Ignorer" sur chaque réveil',
-    ed_show_test: 'Afficher "Tester le réveil" sur les réveils HA',
-    ed_show_meta: "Afficher les détails (jours, enceinte, lumière)",
-    ed_show_delete: "Afficher le bouton supprimer sur les téléphones",
+    once: "Une fois", every_day: "Tous les jours", weekdays: "Semaine", weekend: "Week-end",
+    in_dhm: (d, h, m) => `Dans ${d} j ${h} h ${m} min`, in_hm: (h, m) => `Dans ${h} h ${m} min`, in_m: (m) => `Dans ${m} min`,
+    alarm_ringing: "Réveil en cours", pre_alarm: "Aube active",
+    snooze: "Répéter", dismiss: "Arrêter", skipped: "Ignoré",
+    skip_next: "Ignorer le prochain", restore_next: "Rétablir",
+    delete_alarm: "Supprimer", edit_time: "Modifier l'heure", edit_settings: "Paramètres du réveil",
+    device_settings: "Paramètres appareil & bouton", save: "Enregistrer", add: "Ajouter", cancel: "Annuler",
+    waiting_sync: "En attente de synchronisation de HassClock...",
+    label_placeholder: "Libellé (optionnel)", add_alarm_btn: "Ajouter un réveil", test_alarm_btn: "Tester (10s)",
+    phone: "Téléphone", ha_badge: "HA", bedtime: "Coucher", pending_sync: (n) => `${n} en attente`,
+    status_idle: "Inactif", status_pre_alarm: "Aube", status_ringing: "Sonne",
+    status_snoozed: "Reporté", status_dismissed: "Arrêté", status_skipped: "Ignoré",
+    no_devices: "Aucun appareil HassClock trouvé.",
+    lbl_label: "Libellé", lbl_days: "Jours", lbl_speaker: "Enceinte", lbl_phone_speaker: "Téléphone (local)",
+    lbl_volume: "Volume", lbl_sound_uri: "URI média / playlist", lbl_wakeup: "Simulateur d'aube",
+    lbl_sunrise_min: "Aube (min)", lbl_lights: "Lumières d'éveil", lbl_snooze_min: "Répétition (min)",
+    lbl_only_home: "Seulement à la maison", lbl_skip_entity: "Entité d'ignorance", lbl_skip_state: "État",
+    lbl_on_ring: "Action à la sonnerie", lbl_on_dismiss: "Action à l'arrêt", lbl_none: "Aucune",
+    lbl_person: "Personne", lbl_dnd_off: "Désactiver NPD à la sonnerie",
+    lbl_phys_btn: "Bouton physique HA", lbl_btn_entity: "Entité bouton",
+    lbl_click1: "1× clic", lbl_click2: "2× clic", lbl_long: "Appui long",
+    act_off: "Désactivé", act_snooze: "Répéter", act_snooze5: "5m", act_dismiss: "Arrêter",
+    timers_title: "Minuteurs", no_timers: "Aucun minuteur trouvé.",
+    start: "Démarrer", pause: "Pause", resume: "Reprendre", reset: "Réinit.", stop: "Arrêter",
+    quick_timer: "Minuteur rapide", custom_min: "Minutes", target_label: "Cible",
+    ha_timer_badge: "Minuteur HA", phone_timer_badge: "Téléphone", active: "En cours", paused: "En pause",
+    worldclock_title: "Horloge mondiale", add_city: "Ajouter une ville", same_time: "Heure locale",
+    no_cities: "Aucune horloge mondiale configurée.",
+    stopwatch_title: "Chronomètre", lap: "Tour", lap_col: "Tour", split_col: "Interm.", total_col: "Total",
+    ed_title: "Titre de la carte", ed_entities: "Entités (virgules, vide = auto)", ed_compact: "Compact",
+    ed_show_add: 'Afficher "+ Ajouter"', ed_show_skip: 'Afficher "Ignorer"',
+    ed_show_test: 'Afficher "Tester"', ed_show_meta: "Afficher détails", ed_show_delete: "Afficher supprimer",
+    ed_show_phone_timers: "Inclure les minuteurs du téléphone", ed_show_presets: "Afficher raccourcis",
+    ed_cities: "Fuseaux IANA supplémentaires", ed_entry: "Synchroniser avec un capteur HassClock (optionnel)",
   },
   es: {
     days: ["L", "M", "X", "J", "V", "S", "D"],
-    once: "Una vez",
-    every_day: "Todos los días",
-    weekdays: "Laborables",
-    weekend: "Fin de semana",
-    in_dhm: (d, h, m) => `En ${d} d ${h} h ${m} min`,
-    in_hm: (h, m) => `En ${h} h ${m} min`,
-    in_m: (m) => `En ${m} min`,
-    alarm_ringing: "Alarma sonando",
-    pre_alarm: "Amanecer activo",
-    snooze: "Posponer",
-    dismiss: "Apagar",
-    skipped: "Omitida",
-    skip_next: "Omitir la próxima",
-    restore_next: "Restaurar la próxima",
-    delete_alarm: "Eliminar alarma",
-    edit_time: "Toca para cambiar la hora",
-    save: "Guardar",
-    waiting_sync: "Esperando la primera sincronización desde la app HassClock...",
-    label_placeholder: "Etiqueta (opcional)",
-    add: "Añadir",
-    cancel: "Cancelar",
-    add_alarm_btn: "Añadir alarma al teléfono",
-    test_alarm_btn: "Probar alarma (10s)",
-    phone: "Teléfono",
-    ha_badge: "HA",
-    bedtime: "Descanso",
-    pending_sync: (n) => `${n} en cola`,
-    status_idle: "Inactivo",
-    status_pre_alarm: "Amanecer",
-    status_ringing: "Sonando",
-    status_snoozed: "Pospuesta",
-    status_dismissed: "Apagada",
-    status_skipped: "Omitida",
-    no_devices: "Aún no hay dispositivos HassClock. Añade HassClock en Ajustes → Dispositivos y servicios.",
-    ed_title: "Título de la tarjeta (vacío para ocultar)",
-    ed_entities: "Entidades de estado (separadas por comas, vacío = automático)",
-    ed_compact: "Diseño compacto",
-    ed_show_add: 'Mostrar "+ Añadir alarma" en teléfonos',
-    ed_show_skip: 'Mostrar "Omitir próxima" en cada alarma',
-    ed_show_test: 'Mostrar "Probar alarma" en alarmas HA',
-    ed_show_meta: "Mostrar detalles (días, altavoz, luz)",
-    ed_show_delete: "Mostrar botón eliminar en teléfonos",
+    once: "Una vez", every_day: "Todos los días", weekdays: "Laborables", weekend: "Fin de semana",
+    in_dhm: (d, h, m) => `En ${d} d ${h} h ${m} min`, in_hm: (h, m) => `En ${h} h ${m} min`, in_m: (m) => `En ${m} min`,
+    alarm_ringing: "Alarma sonando", pre_alarm: "Amanecer activo",
+    snooze: "Posponer", dismiss: "Apagar", skipped: "Omitida",
+    skip_next: "Omitir próxima", restore_next: "Restaurar",
+    delete_alarm: "Eliminar", edit_time: "Cambiar hora", edit_settings: "Ajustes de alarma",
+    device_settings: "Ajustes de dispositivo y botón", save: "Guardar", add: "Añadir", cancel: "Cancelar",
+    waiting_sync: "Esperando sincronización de HassClock...",
+    label_placeholder: "Etiqueta (opcional)", add_alarm_btn: "Añadir alarma", test_alarm_btn: "Probar (10s)",
+    phone: "Teléfono", ha_badge: "HA", bedtime: "Descanso", pending_sync: (n) => `${n} en cola`,
+    status_idle: "Inactivo", status_pre_alarm: "Amanecer", status_ringing: "Sonando",
+    status_snoozed: "Pospuesta", status_dismissed: "Apagada", status_skipped: "Omitida",
+    no_devices: "No se encontraron dispositivos HassClock.",
+    lbl_label: "Etiqueta", lbl_days: "Días", lbl_speaker: "Altavoz", lbl_phone_speaker: "Teléfono (local)",
+    lbl_volume: "Volumen", lbl_sound_uri: "URI media / playlist", lbl_wakeup: "Luz de amanecer",
+    lbl_sunrise_min: "Amanecer (min)", lbl_lights: "Luces", lbl_snooze_min: "Posponer (min)",
+    lbl_only_home: "Solo en casa", lbl_skip_entity: "Entidad omitir", lbl_skip_state: "Estado",
+    lbl_on_ring: "Acción al sonar", lbl_on_dismiss: "Acción al apagar", lbl_none: "Ninguna",
+    lbl_person: "Persona", lbl_dnd_off: "Desactivar No molestar al sonar",
+    lbl_phys_btn: "Botón físico HA", lbl_btn_entity: "Entidad botón",
+    lbl_click1: "1× clic", lbl_click2: "2× clic", lbl_long: "Pulsación larga",
+    act_off: "Desactivado", act_snooze: "Posponer", act_snooze5: "5m", act_dismiss: "Apagar",
+    timers_title: "Temporizadores", no_timers: "No hay temporizadores.",
+    start: "Iniciar", pause: "Pausa", resume: "Reanudar", reset: "Reiniciar", stop: "Detener",
+    quick_timer: "Temporizador rápido", custom_min: "Minutos", target_label: "Destino",
+    ha_timer_badge: "Temporizador HA", phone_timer_badge: "Teléfono", active: "Activo", paused: "En pausa",
+    worldclock_title: "Reloj mundial", add_city: "Añadir ciudad", same_time: "Hora local",
+    no_cities: "Aún no hay relojes mundiales.",
+    stopwatch_title: "Cronómetro", lap: "Vuelta", lap_col: "Vuelta", split_col: "Parcial", total_col: "Total",
+    ed_title: "Título de la tarjeta", ed_entities: "Entidades (comas, vacío = auto)", ed_compact: "Compacto",
+    ed_show_add: 'Mostrar "+ Añadir"', ed_show_skip: 'Mostrar "Omitir"',
+    ed_show_test: 'Mostrar "Probar"', ed_show_meta: "Mostrar detalles", ed_show_delete: "Mostrar eliminar",
+    ed_show_phone_timers: "Incluir temporizadores del teléfono", ed_show_presets: "Mostrar accesos rápidos",
+    ed_cities: "Zonas horarias IANA extra", ed_entry: "Sincronizar con sensor HassClock (opcional)",
   },
 };
 
-const SVG_ALARM = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22A9,9 0 0,0 21,13A9,9 0 0,0 12,4M12.5,8H11V14L15.75,16.85L16.5,15.62L12.5,13.25V8M7.88,3.39L6.6,1.86L2,5.71L3.29,7.24L7.88,3.39M22,5.72L17.4,1.86L16.11,3.39L20.71,7.25L22,5.72Z"/></svg>`;
-const SVG_SUN = `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" style="vertical-align:-2px" aria-hidden="true"><path d="M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M3.36,17L5.12,13.23C5.26,14 5.53,14.78 5.95,15.5C6.37,16.24 6.91,16.86 7.5,17.37L3.36,17M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M20.64,17L16.5,17.36C17.09,16.85 17.62,16.22 18.04,15.5C18.46,14.77 18.73,14 18.87,13.21L20.64,17M12,22L9.59,18.56C10.33,18.83 11.14,19 12,19C12.82,19 13.63,18.83 14.37,18.56L12,22Z"/></svg>`;
-const SVG_MOON = `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="vertical-align:-2px" aria-hidden="true"><path d="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95Z"/></svg>`;
-const SVG_SKIP = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M16,18H18V6H16M6,18L14.5,12L6,6V18Z"/></svg>`;
-const SVG_TRASH = `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z"/></svg>`;
-const SVG_SYNC = `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="vertical-align:-2px" aria-hidden="true"><path d="M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z"/></svg>`;
-const SVG_EDIT = `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"/></svg>`;
+const POPULAR_CITIES = [
+  ["Europe/Amsterdam", "Amsterdam"], ["Europe/London", "London"], ["Europe/Dublin", "Dublin"],
+  ["Europe/Berlin", "Berlin"], ["Europe/Paris", "Paris"], ["Europe/Madrid", "Madrid"],
+  ["Europe/Rome", "Rome"], ["Europe/Zurich", "Zurich"], ["Europe/Stockholm", "Stockholm"],
+  ["Europe/Athens", "Athens"], ["America/New_York", "New York"], ["America/Chicago", "Chicago"],
+  ["America/Denver", "Denver"], ["America/Los_Angeles", "Los Angeles"], ["America/Toronto", "Toronto"],
+  ["America/Sao_Paulo", "São Paulo"], ["Asia/Dubai", "Dubai"], ["Asia/Kolkata", "Mumbai"],
+  ["Asia/Bangkok", "Bangkok"], ["Asia/Singapore", "Singapore"], ["Asia/Tokyo", "Tokyo"],
+  ["Asia/Seoul", "Seoul"], ["Australia/Sydney", "Sydney"], ["Pacific/Auckland", "Auckland"],
+];
+
+const SVG = {
+  alarm: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22A9,9 0 0,0 21,13A9,9 0 0,0 12,4M12.5,8H11V14L15.75,16.85L16.5,15.62L12.5,13.25V8M7.88,3.39L6.6,1.86L2,5.71L3.29,7.24L7.88,3.39M22,5.72L17.4,1.86L16.11,3.39L20.71,7.25L22,5.72Z"/></svg>`,
+  timer: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M15,1H9V3H15M11,14H13V8H11M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20Z"/></svg>`,
+  globe: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,19.93C7.05,19.44 4,16.08 4,12C4,11.38 4.08,10.79 4.21,10.21L9,15V16A2,2 0 0,0 11,18M17.9,17.39C17.64,16.58 16.9,16 16,16H15V13A1,1 0 0,0 14,12H8V10H10A1,1 0 0,0 11,9V7H13A2,2 0 0,0 15,5V4.59C17.93,5.78 20,8.65 20,12C20,14.08 19.2,15.97 17.9,17.39Z"/></svg>`,
+  stopwatch: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z"/></svg>`,
+  sun: `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" style="vertical-align:-2px"><path d="M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M3.36,17L5.12,13.23C5.26,14 5.53,14.78 5.95,15.5C6.37,16.24 6.91,16.86 7.5,17.37L3.36,17M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M20.64,17L16.5,17.36C17.09,16.85 17.62,16.22 18.04,15.5C18.46,14.77 18.73,14 18.87,13.21L20.64,17M12,22L9.59,18.56C10.33,18.83 11.14,19 12,19C12.82,19 13.63,18.83 14.37,18.56L12,22Z"/></svg>`,
+  moon: `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" style="vertical-align:-2px"><path d="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95Z"/></svg>`,
+  skip: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M16,18H18V6H16M6,18L14.5,12L6,6V18Z"/></svg>`,
+  tune: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z"/></svg>`,
+  gear: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></svg>`,
+  trash: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z"/></svg>`,
+  sync: `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="vertical-align:-2px"><path d="M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z"/></svg>`,
+  edit: `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"/></svg>`,
+};
 
 function getDict(hass) {
   const raw = (hass?.locale?.language || hass?.language || "en").toLowerCase().split(/[-_]/)[0];
   return I18N[raw] || I18N.en;
 }
-
-function pad2(n) {
-  return String(n).padStart(2, "0");
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
-
+function pad2(n) { return String(Math.floor(Math.max(0, Number(n) || 0))).padStart(2, "0"); }
 function numOptions(max, selected) {
   let out = "";
-  for (let i = 0; i < max; i++) {
-    out += `<option value="${i}" ${i === selected ? "selected" : ""}>${pad2(i)}</option>`;
-  }
+  for (let i = 0; i < max; i++) out += `<option value="${i}" ${i === selected ? "selected" : ""}>${pad2(i)}</option>`;
   return out;
 }
+function getHassClockStatusEntities(hass, filterEntities = []) {
+  if (!hass?.states) return [];
+  if (Array.isArray(filterEntities) && filterEntities.length > 0) {
+    return filterEntities.map((eid) => hass.states[eid]).filter(Boolean);
+  }
+  return Object.values(hass.states)
+    .filter((s) => s.entity_id.startsWith("sensor.") && typeof s.attributes?.entry_id === "string" && Array.isArray(s.attributes?.alarms))
+    .sort((a, b) => (a.attributes.name || "").localeCompare(b.attributes.name || ""));
+}
+function listEntitiesByDomain(hass, domains, excludePattern = null) {
+  if (!hass?.states) return [];
+  return Object.values(hass.states)
+    .filter((s) => domains.some((d) => s.entity_id.startsWith(d + ".")))
+    .filter((s) => !excludePattern || !excludePattern.test(s.entity_id))
+    .map((s) => ({ id: s.entity_id, name: s.attributes?.friendly_name || s.entity_id }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+function parseDurationSec(str) {
+  if (!str) return 0;
+  const parts = String(str).split(":").map(Number);
+  if (parts.length === 3 && parts.every(Number.isFinite)) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+}
+function fmtHms(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return h > 0 ? `${pad2(h)}:${pad2(m)}:${pad2(sec)}` : `${pad2(m)}:${pad2(sec)}`;
+}
+function fmtStopwatch(ms) {
+  const total = Math.max(0, Math.floor(ms));
+  const h = Math.floor(total / 3600000);
+  const m = Math.floor((total % 3600000) / 60000);
+  const s = Math.floor((total % 60000) / 1000);
+  const cs = Math.floor((total % 1000) / 10);
+  return h > 0 ? `${pad2(h)}:${pad2(m)}:${pad2(s)}.${pad2(cs)}` : `${pad2(m)}:${pad2(s)}.${pad2(cs)}`;
+}
+
+const SHARED_CSS = `
+  ha-card { color: var(--primary-text-color); }
+  .card-header { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .card-header svg { color: var(--primary-color, #03a9f4); flex-shrink: 0; }
+  .device-block {
+    border: 1px solid var(--divider-color, rgba(255,255,255,0.12));
+    border-radius: 12px; background: var(--secondary-background-color, rgba(128,128,128,0.06));
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem;
+    padding: 2px 7px; border-radius: 999px; background: rgba(3,169,244,0.16);
+    color: var(--primary-color, #03a9f4); font-weight: 500;
+  }
+  .chip-warn { background: rgba(255,167,38,0.18); color: #ffa726; }
+  .chip-night { background: rgba(126,87,194,0.2); color: #b39ddb; }
+  .chip-frost { background: rgba(41,182,246,0.2); color: #29b6f6; }
+  .chip-sync { background: rgba(255,167,38,0.2); color: #ffa726; }
+  .chip-green { background: rgba(76,175,80,0.2); color: #66bb6a; }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; border: 1px solid var(--divider-color, rgba(255,255,255,0.16));
+    border-radius: 8px; color: var(--secondary-text-color);
+    width: 31px; height: 28px; cursor: pointer; padding: 0;
+  }
+  .icon-btn:hover { border-color: var(--primary-color, #03a9f4); color: var(--primary-text-color); }
+  .icon-btn.active { border-color: #ffa726; color: #ffa726; background: rgba(255,167,38,0.14); }
+  .icon-btn.open { border-color: var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); background: rgba(3,169,244,0.14); }
+  .icon-btn.icon-danger:hover { border-color: #ef5350; color: #ef5350; }
+  .btn {
+    border: 1px solid var(--divider-color, rgba(255,255,255,0.2)); background: transparent;
+    color: var(--primary-text-color); border-radius: 8px; padding: 6px 11px;
+    cursor: pointer; font-weight: 500; font-size: 0.82rem; font-family: inherit;
+  }
+  .btn:hover { border-color: var(--primary-color, #03a9f4); }
+  .btn-primary, .btn-snooze { background: var(--primary-color, #03a9f4); color: #fff; border-color: transparent; }
+  .btn-dismiss, .btn-danger { background: #ef5350; color: #fff; border-color: transparent; }
+  .btn-link { background: transparent; border: none; color: var(--primary-color, #03a9f4); cursor: pointer; font-size: 0.84rem; font-weight: 500; padding: 2px 0; }
+  .empty-row { font-size: 0.85rem; color: var(--secondary-text-color); padding: 10px 2px; }
+  .switch { position: relative; display: inline-block; width: 42px; height: 24px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background-color: rgba(150,150,150,0.35); transition: 0.2s; border-radius: 24px; }
+  .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: #fff; transition: 0.2s; border-radius: 50%; }
+  input:checked + .slider { background-color: var(--primary-color, #03a9f4); }
+  input:checked + .slider:before { transform: translateX(18px); }
+  .day-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+  .day-pill {
+    width: 27px; height: 27px; border-radius: 50%; border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
+    background: transparent; color: var(--secondary-text-color); font-size: 0.72rem; font-weight: 600; cursor: pointer; padding: 0;
+  }
+  .day-pill.on { background: var(--primary-color, #03a9f4); border-color: transparent; color: #fff; }
+  select, input[type="text"], input[type="number"] {
+    background: var(--card-background-color, rgba(0,0,0,0.2));
+    border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
+    color: var(--primary-text-color); border-radius: 8px; padding: 6px 8px; font-family: inherit; font-size: 0.84rem;
+  }
+`;
+
+// ============================================================================
+// 1. CUSTOM:HASSCLOCK-CARD (Alarms + Full Settings Editor + Device Button Settings)
+// ============================================================================
 
 class HassClockCard extends HTMLElement {
   constructor() {
@@ -271,25 +367,15 @@ class HassClockCard extends HTMLElement {
     this._addMinute = 30;
     this._addLabel = "";
     this._addDays = new Set([1, 2, 3, 4, 5]);
-    this._editing = null; // { entryId, alarmId, hour, minute }
+    this._editingTime = null;     // { entryId, alarmId, hour, minute }
+    this._editingAlarm = null;    // { entryId, alarmId, draft }
+    this._editingDevice = null;   // { entryId, draft }
     this._lastSig = "";
   }
 
-  static getConfigElement() {
-    return document.createElement("hassclock-card-editor");
-  }
-
+  static getConfigElement() { return document.createElement("hassclock-card-editor"); }
   static getStubConfig() {
-    return {
-      title: "HassClock",
-      entities: [],
-      compact: false,
-      show_add_button: true,
-      show_skip_button: true,
-      show_test_button: true,
-      show_meta: true,
-      show_delete_button: false,
-    };
+    return { title: "HassClock", entities: [], compact: false, show_add_button: true, show_skip_button: true, show_test_button: true, show_meta: true, show_delete_button: false };
   }
 
   setConfig(config) {
@@ -309,6 +395,8 @@ class HassClockCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    // Never clobber an open settings drawer while user is actively typing/selecting
+    if (this._editingAlarm || this._editingDevice) return;
     const sig = this._computeSignature();
     if (sig !== this._lastSig) {
       this._lastSig = sig;
@@ -317,61 +405,19 @@ class HassClockCard extends HTMLElement {
   }
 
   getCardSize() {
-    const count = this._getStatusEntities().length || 1;
+    const count = getHassClockStatusEntities(this._hass, this._config.entities).length || 1;
     return this._config.compact ? Math.max(2, count * 2) : Math.max(3, count * 3);
   }
 
-  _t() {
-    return getDict(this._hass);
-  }
-
-  _getStatusEntities() {
-    if (!this._hass) return [];
-    const configured = this._config.entities || [];
-    if (configured.length > 0) {
-      return configured.map((eid) => this._hass.states[eid]).filter(Boolean);
-    }
-    return Object.values(this._hass.states)
-      .filter(
-        (s) =>
-          s.entity_id.startsWith("sensor.") &&
-          s.attributes &&
-          typeof s.attributes.entry_id === "string" &&
-          Array.isArray(s.attributes.alarms) &&
-          (s.attributes.mode === "companion" || s.attributes.mode === "standalone")
-      )
-      .sort((a, b) => (a.attributes.name || "").localeCompare(b.attributes.name || ""));
-  }
-
   _computeSignature() {
-    const ents = this._getStatusEntities();
+    const ents = getHassClockStatusEntities(this._hass, this._config.entities);
     const lang = this._hass?.locale?.language || this._hass?.language || "en";
-    return (
-      lang +
-      "|" +
-      JSON.stringify(
-        ents.map((s) => [
-          s.entity_id,
-          s.state,
-          s.attributes.pending_commands,
-          s.attributes.bedtime_active,
-          s.attributes.next_alarm,
-          s.attributes.dynamic_offset_minutes,
-          s.attributes.alarms,
-        ])
-      ) +
-      "|" +
-      String(this._addingFor || "") +
-      "|" +
-      JSON.stringify(this._editing) +
-      "|" +
-      Array.from(this._addDays).sort().join(",")
-    );
+    return lang + "|" + JSON.stringify(ents.map((s) => [s.entity_id, s.state, s.attributes.pending_commands, s.attributes.bedtime_active, s.attributes.next_alarm, s.attributes.dynamic_offset_minutes, s.attributes.alarms, s.attributes.device_settings])) +
+      "|" + String(this._addingFor || "") + "|" + JSON.stringify(this._editingTime) + "|" + Boolean(this._editingAlarm) + "|" + Boolean(this._editingDevice) + "|" + Array.from(this._addDays).sort().join(",");
   }
 
   _callService(service, data) {
-    if (!this._hass) return;
-    this._hass.callService("hassclock", service, data);
+    if (this._hass) this._hass.callService("hassclock", service, data);
   }
 
   _formatCountdown(iso) {
@@ -379,15 +425,13 @@ class HassClockCard extends HTMLElement {
     const diffMs = Date.parse(iso) - Date.now();
     if (!Number.isFinite(diffMs) || diffMs <= 0) return "";
     const totalMin = Math.ceil(diffMs / 60000);
-    const d = Math.floor(totalMin / 1440);
-    const h = Math.floor((totalMin % 1440) / 60);
-    const m = totalMin % 60;
-    const t = this._t();
+    const d = Math.floor(totalMin / 1440), h = Math.floor((totalMin % 1440) / 60), m = totalMin % 60;
+    const t = getDict(this._hass);
     return d > 0 ? t.in_dhm(d, h, m) : h > 0 ? t.in_hm(h, m) : t.in_m(m);
   }
 
   _formatDays(days) {
-    const t = this._t();
+    const t = getDict(this._hass);
     if (!Array.isArray(days) || days.length === 0) return t.once;
     if (days.length === 7) return t.every_day;
     const sorted = [...days].sort((a, b) => a - b);
@@ -396,406 +440,332 @@ class HassClockCard extends HTMLElement {
     return sorted.map((d) => t.days[d - 1] || "").join(" ");
   }
 
-  _formatStatus(status) {
-    const t = this._t();
-    return t[`status_${status}`] || status;
+  _renderAlarmDrawer(entryId, isCompanion, draft, t) {
+    const players = listEntitiesByDomain(this._hass, ["media_player"]);
+    const lights = listEntitiesByDomain(this._hass, ["light"], /(_led|_led_ring|_drum_light|_indicator)$/);
+    const actions = listEntitiesByDomain(this._hass, ["script", "scene", "input_boolean"]);
+    const skipEnts = listEntitiesByDomain(this._hass, ["input_select", "input_boolean", "binary_sensor", "calendar"]);
+    const selLights = new Set(draft.wake_up_lights || []);
+    const daySet = new Set(draft.days || []);
+
+    const dayPills = t.days.map((lbl, i) => `<button type="button" class="day-pill ${daySet.has(i + 1) ? "on" : ""}" data-action="ed_day" data-day="${i + 1}">${esc(lbl)}</button>`).join("");
+    const lightChips = lights.slice(0, 40).map((l) =>
+      `<button type="button" class="light-chip ${selLights.has(l.id) ? "on" : ""}" data-action="ed_light" data-eid="${esc(l.id)}">${esc(l.name)}</button>`
+    ).join("");
+
+    return `
+      <div class="drawer">
+        <div class="drawer-grid">
+          <label class="field">
+            <span>${esc(t.lbl_label)}</span>
+            <input type="text" id="ed_label" value="${esc(draft.label || "")}" />
+          </label>
+          <div class="field field-wide">
+            <span>${esc(t.lbl_days)}</span>
+            <div class="day-pills">${dayPills}</div>
+          </div>
+          <label class="field">
+            <span>${esc(t.lbl_speaker)}</span>
+            <select id="ed_speaker">
+              <option value="" ${!draft.speaker_entity_id ? "selected" : ""}>${esc(isCompanion ? t.lbl_phone_speaker : t.lbl_none)}</option>
+              ${players.map((p) => `<option value="${esc(p.id)}" ${draft.speaker_entity_id === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
+            </select>
+          </label>
+          <label class="field">
+            <span>${esc(t.lbl_volume)}: <strong id="ed_vol_lbl">${Number(draft.volume ?? 65)}%</strong></span>
+            <input type="range" id="ed_volume" min="5" max="100" step="5" value="${Number(draft.volume ?? 65)}" />
+          </label>
+          <label class="field field-wide">
+            <span>${esc(t.lbl_sound_uri)}</span>
+            <input type="text" id="ed_sound_uri" value="${esc(draft.sound_uri || "")}" placeholder="spotify://playlist/... / radiobrowser://..." />
+          </label>
+          <label class="field check-row">
+            <input type="checkbox" id="ed_wakeup" ${draft.wake_up_light ? "checked" : ""} />
+            <span>${esc(t.lbl_wakeup)}</span>
+          </label>
+          <label class="field">
+            <span>${esc(t.lbl_sunrise_min)}</span>
+            <input type="number" id="ed_sunrise_min" min="1" max="60" value="${Number(draft.wake_up_duration ?? 15)}" />
+          </label>
+          ${lights.length > 0 ? `<div class="field field-wide"><span>${esc(t.lbl_lights)} (${selLights.size})</span><div class="light-chips">${lightChips}</div></div>` : ""}
+          <label class="field">
+            <span>${esc(t.lbl_snooze_min)}</span>
+            <input type="number" id="ed_snooze_min" min="1" max="60" value="${Number(draft.snooze_minutes ?? 9)}" />
+          </label>
+          <label class="field check-row">
+            <input type="checkbox" id="ed_only_home" ${draft.only_when_home ? "checked" : ""} />
+            <span>${esc(t.lbl_only_home)}</span>
+          </label>
+          <label class="field">
+            <span>${esc(t.lbl_skip_entity)}</span>
+            <select id="ed_skip_entity">
+              <option value="">${esc(t.lbl_none)}</option>
+              ${skipEnts.map((e) => `<option value="${esc(e.id)}" ${draft.skip_condition_entity === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
+            </select>
+          </label>
+          <label class="field">
+            <span>${esc(t.lbl_skip_state)}</span>
+            <input type="text" id="ed_skip_state" value="${esc(draft.skip_condition_state || "")}" placeholder="Holiday,Away" />
+          </label>
+          <label class="field">
+            <span>${esc(t.lbl_on_ring)}</span>
+            <select id="ed_on_ring">
+              <option value="">${esc(t.lbl_none)}</option>
+              ${actions.map((e) => `<option value="${esc(e.id)}" ${draft.ha_on_ring_entity === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
+            </select>
+          </label>
+          <label class="field">
+            <span>${esc(t.lbl_on_dismiss)}</span>
+            <select id="ed_on_dismiss">
+              <option value="">${esc(t.lbl_none)}</option>
+              ${actions.map((e) => `<option value="${esc(e.id)}" ${draft.ha_on_dismiss_entity === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}
+            </select>
+          </label>
+        </div>
+        <div class="drawer-actions">
+          <button type="button" class="btn btn-primary" data-action="save_alarm_drawer" data-entry="${esc(entryId)}">${esc(t.save)}</button>
+          <button type="button" class="btn" data-action="cancel_alarm_drawer">${esc(t.cancel)}</button>
+        </div>
+      </div>
+    `;
   }
 
-  _escape(s) {
-    return String(s ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+  _renderDeviceDrawer(entryId, isCompanion, draft, t) {
+    const persons = listEntitiesByDomain(this._hass, ["person"]);
+    const buttons = listEntitiesByDomain(this._hass, ["event", "input_button"]).concat(
+      listEntitiesByDomain(this._hass, ["sensor"]).filter((s) => s.id.endsWith("_action"))
+    );
+    const actOpts = (cur) => [
+      ["off", t.act_off], ["snooze", t.act_snooze], ["snooze_short", t.act_snooze5], ["dismiss", t.act_dismiss],
+    ].map(([v, lbl]) => `<option value="${v}" ${(cur || "off") === v ? "selected" : ""}>${esc(lbl)}</option>`).join("");
+
+    return `
+      <div class="drawer">
+        <div class="drawer-title">${esc(t.device_settings)}</div>
+        <div class="drawer-grid">
+          <label class="field">
+            <span>${esc(t.lbl_person)}</span>
+            <select id="dev_person">
+              <option value="">${esc(t.lbl_none)}</option>
+              ${persons.map((p) => `<option value="${esc(p.id)}" ${draft.person_entity === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
+            </select>
+          </label>
+          ${isCompanion ? `<label class="field check-row"><input type="checkbox" id="dev_dnd" ${draft.turn_off_dnd_on_alarm !== false ? "checked" : ""} /><span>${esc(t.lbl_dnd_off)}</span></label>` : ""}
+          <label class="field check-row field-wide">
+            <input type="checkbox" id="dev_btn_en" ${draft.physical_button_enabled ? "checked" : ""} />
+            <span>${esc(t.lbl_phys_btn)}</span>
+          </label>
+          <label class="field field-wide">
+            <span>${esc(t.lbl_btn_entity)}</span>
+            <select id="dev_btn_ent">
+              <option value="">${esc(t.lbl_none)}</option>
+              ${buttons.map((b) => `<option value="${esc(b.id)}" ${draft.physical_button_entity === b.id ? "selected" : ""}>${esc(b.name)}</option>`).join("")}
+            </select>
+          </label>
+          <label class="field"><span>${esc(t.lbl_click1)}</span><select id="dev_btn_1">${actOpts(draft.physical_button_single)}</select></label>
+          <label class="field"><span>${esc(t.lbl_click2)}</span><select id="dev_btn_2">${actOpts(draft.physical_button_double)}</select></label>
+          <label class="field"><span>${esc(t.lbl_long)}</span><select id="dev_btn_long">${actOpts(draft.physical_button_long)}</select></label>
+        </div>
+        <div class="drawer-actions">
+          <button type="button" class="btn btn-primary" data-action="save_dev_drawer" data-entry="${esc(entryId)}">${esc(t.save)}</button>
+          <button type="button" class="btn" data-action="cancel_dev_drawer">${esc(t.cancel)}</button>
+        </div>
+      </div>
+    `;
   }
 
   _render() {
     if (!this.shadowRoot) return;
-    const t = this._t();
-    const entities = this._getStatusEntities();
-    const title = this._escape(this._config.title || "");
+    const t = getDict(this._hass);
+    const entities = getHassClockStatusEntities(this._hass, this._config.entities);
+    const title = esc(this._config.title || "");
     const compact = this._config.compact;
 
-    const deviceBlocks = entities
-      .map((stateObj) => {
-        const a = stateObj.attributes || {};
-        const entryId = a.entry_id || "";
-        const isCompanion = a.mode === "companion";
-        const status = stateObj.state || "idle";
-        const isRinging = status === "ringing";
-        const isPreAlarm = status === "pre_alarm";
-        const alarms = Array.isArray(a.alarms) ? a.alarms : [];
-        const countdown = this._formatCountdown(a.next_alarm);
-        const pending = Number(a.pending_commands || 0);
-        const frostOffset = Number(a.dynamic_offset_minutes || 0);
+    const deviceBlocks = entities.map((stateObj) => {
+      const a = stateObj.attributes || {};
+      const entryId = a.entry_id || "";
+      const isCompanion = a.mode === "companion";
+      const status = stateObj.state || "idle";
+      const isRinging = status === "ringing";
+      const isPreAlarm = status === "pre_alarm";
+      const alarms = Array.isArray(a.alarms) ? a.alarms : [];
+      const countdown = this._formatCountdown(a.next_alarm);
+      const pending = Number(a.pending_commands || 0);
+      const frostOffset = Number(a.dynamic_offset_minutes || 0);
+      const devDrawerOpen = this._editingDevice && this._editingDevice.entryId === entryId;
 
-        const banner = isRinging
-          ? `
-            <div class="ringing-banner">
-              <div class="ringing-text">
-                <span class="pulse-dot"></span>
-                <strong>${this._escape(t.alarm_ringing)}</strong>
-              </div>
-              <div class="ringing-actions">
-                <button class="btn btn-snooze" data-action="snooze" data-entry="${this._escape(entryId)}">${this._escape(t.snooze)}</button>
-                <button class="btn btn-dismiss" data-action="dismiss" data-entry="${this._escape(entryId)}">${this._escape(t.dismiss)}</button>
-              </div>
-            </div>
-          `
-          : isPreAlarm
-          ? `
-            <div class="prealarm-banner">
-              <div class="ringing-text">
-                ${SVG_SUN}
-                <strong>${this._escape(t.pre_alarm)}</strong>
-              </div>
-              <button class="btn" data-action="dismiss" data-entry="${this._escape(entryId)}">${this._escape(t.dismiss)}</button>
-            </div>
-          `
-          : "";
+      const banner = isRinging
+        ? `<div class="ringing-banner"><div class="ringing-text"><span class="pulse-dot"></span><strong>${esc(t.alarm_ringing)}</strong></div><div class="ringing-actions"><button class="btn btn-snooze" data-action="snooze" data-entry="${esc(entryId)}">${esc(t.snooze)}</button><button class="btn btn-dismiss" data-action="dismiss" data-entry="${esc(entryId)}">${esc(t.dismiss)}</button></div></div>`
+        : isPreAlarm
+        ? `<div class="prealarm-banner"><div class="ringing-text">${SVG.sun}<strong>${esc(t.pre_alarm)}</strong></div><button class="btn" data-action="dismiss" data-entry="${esc(entryId)}">${esc(t.dismiss)}</button></div>`
+        : "";
 
-        const alarmRows =
-          alarms.length === 0
-            ? `<div class="empty-row">${this._escape(t.waiting_sync)}</div>`
-            : alarms
-                .map((al) => {
-                  const enabled = Boolean(al.enabled);
-                  const skipNext = Boolean(al.skip_next);
-                  const hour = Number.isFinite(Number(al.hour)) ? Number(al.hour) : 7;
-                  const minute = Number.isFinite(Number(al.minute)) ? Number(al.minute) : 0;
-                  const timeStr = `${pad2(hour)}:${pad2(minute)}`;
-                  const isEditingThis =
-                    this._editing &&
-                    this._editing.entryId === entryId &&
-                    this._editing.alarmId === String(al.id);
+      const alarmRows = alarms.length === 0
+        ? `<div class="empty-row">${esc(t.waiting_sync)}</div>`
+        : alarms.map((al) => {
+            const enabled = Boolean(al.enabled);
+            const skipNext = Boolean(al.skip_next);
+            const hour = Number.isFinite(Number(al.hour)) ? Number(al.hour) : 7;
+            const minute = Number.isFinite(Number(al.minute)) ? Number(al.minute) : 0;
+            const timeStr = `${pad2(hour)}:${pad2(minute)}`;
+            const isEdTime = this._editingTime && this._editingTime.entryId === entryId && this._editingTime.alarmId === String(al.id);
+            const isEdAlarm = this._editingAlarm && this._editingAlarm.entryId === entryId && this._editingAlarm.alarmId === String(al.id);
 
-                  const daysText = this._formatDays(al.days);
-                  const metaParts = [
-                    daysText,
-                    al.label && al.label.toLowerCase() !== daysText.toLowerCase() ? al.label : "",
-                    al.speaker ? al.speaker : "",
-                  ].filter(Boolean);
-                  const metaHtml = this._config.show_meta
-                    ? `<div class="alarm-meta">${this._escape(metaParts.join(" · "))}${
-                        al.wake_up_light ? ` · <span class="sun-icon">${SVG_SUN}</span>` : ""
-                      }</div>`
-                    : "";
-                  const skipBtn = this._config.show_skip_button
-                    ? `<button
-                        class="icon-btn ${skipNext ? "active" : ""}"
-                        title="${this._escape(skipNext ? t.restore_next : t.skip_next)}"
-                        data-action="skip_next"
-                        data-entry="${this._escape(entryId)}"
-                        data-alarm="${this._escape(al.id)}"
-                        data-skip="${skipNext ? "false" : "true"}"
-                      >${SVG_SKIP}</button>`
-                    : "";
-                  const delBtn =
-                    isCompanion && this._config.show_delete_button
-                      ? `<button
-                          class="icon-btn icon-danger"
-                          title="${this._escape(t.delete_alarm)}"
-                          data-action="delete_alarm"
-                          data-entry="${this._escape(entryId)}"
-                          data-alarm="${this._escape(al.id)}"
-                        >${SVG_TRASH}</button>`
-                      : "";
+            const daysText = this._formatDays(al.days);
+            const spkName = al.speaker || (al.speaker_entity_id ? (this._hass?.states?.[al.speaker_entity_id]?.attributes?.friendly_name || al.speaker_entity_id) : "");
+            const metaParts = [daysText, al.label && al.label.toLowerCase() !== daysText.toLowerCase() ? al.label : "", spkName].filter(Boolean);
+            const metaHtml = this._config.show_meta
+              ? `<div class="alarm-meta">${esc(metaParts.join(" · "))}${al.wake_up_light ? ` · <span class="sun-icon">${SVG.sun}</span>` : ""}</div>`
+              : "";
 
-                  const stepperHtml = isEditingThis
-                    ? `
-                      <div class="time-stepper">
-                        <div class="step-group">
-                          <button type="button" class="step-btn" data-action="step_h" data-delta="-1">−</button>
-                          <span class="step-val">${pad2(this._editing.hour)}</span>
-                          <button type="button" class="step-btn" data-action="step_h" data-delta="1">+</button>
-                        </div>
-                        <span class="step-colon">:</span>
-                        <div class="step-group">
-                          <button type="button" class="step-btn" data-action="step_m" data-delta="-5">−5</button>
-                          <button type="button" class="step-btn" data-action="step_m" data-delta="-1">−</button>
-                          <span class="step-val">${pad2(this._editing.minute)}</span>
-                          <button type="button" class="step-btn" data-action="step_m" data-delta="1">+</button>
-                          <button type="button" class="step-btn" data-action="step_m" data-delta="5">+5</button>
-                        </div>
-                        <div class="step-actions">
-                          <button type="button" class="btn btn-primary" data-action="save_time">${this._escape(t.save)}</button>
-                          <button type="button" class="btn" data-action="cancel_time">${this._escape(t.cancel)}</button>
-                        </div>
-                      </div>
-                    `
-                    : "";
+            const stepperHtml = isEdTime
+              ? `<div class="time-stepper">
+                  <div class="step-group"><button type="button" class="step-btn" data-action="step_h" data-delta="-1">−</button><span class="step-val">${pad2(this._editingTime.hour)}</span><button type="button" class="step-btn" data-action="step_h" data-delta="1">+</button></div>
+                  <span class="step-colon">:</span>
+                  <div class="step-group"><button type="button" class="step-btn" data-action="step_m" data-delta="-5">−5</button><button type="button" class="step-btn" data-action="step_m" data-delta="-1">−</button><span class="step-val">${pad2(this._editingTime.minute)}</span><button type="button" class="step-btn" data-action="step_m" data-delta="1">+</button><button type="button" class="step-btn" data-action="step_m" data-delta="5">+5</button></div>
+                  <div class="step-actions"><button type="button" class="btn btn-primary" data-action="save_time">${esc(t.save)}</button><button type="button" class="btn" data-action="cancel_time">${esc(t.cancel)}</button></div>
+                </div>`
+              : "";
 
-                  return `
-                    <div class="alarm-wrap">
-                      <div class="alarm-row ${enabled ? "" : "disabled"}">
-                        <div class="alarm-left">
-                          <div class="time-wrap">
-                            <button
-                              type="button"
-                              class="time-btn ${isEditingThis ? "editing" : ""}"
-                              title="${this._escape(t.edit_time)}"
-                              data-action="open_time"
-                              data-entry="${this._escape(entryId)}"
-                              data-alarm="${this._escape(al.id)}"
-                              data-hour="${hour}"
-                              data-minute="${minute}"
-                            ><span>${this._escape(timeStr)}</span><span class="edit-ico">${SVG_EDIT}</span></button>
-                            ${skipNext ? `<span class="chip chip-warn">${this._escape(t.skipped)}</span>` : ""}
-                          </div>
-                          ${metaHtml}
-                        </div>
-                        <div class="alarm-right">
-                          ${delBtn}
-                          ${skipBtn}
-                          <label class="switch">
-                            <input
-                              type="checkbox"
-                              ${enabled ? "checked" : ""}
-                              data-action="toggle"
-                              data-entry="${this._escape(entryId)}"
-                              data-alarm="${this._escape(al.id)}"
-                            />
-                            <span class="slider"></span>
-                          </label>
-                        </div>
-                      </div>
-                      ${stepperHtml}
+            const drawerHtml = isEdAlarm ? this._renderAlarmDrawer(entryId, isCompanion, this._editingAlarm.draft, t) : "";
+
+            return `
+              <div class="alarm-wrap">
+                <div class="alarm-row ${enabled ? "" : "disabled"}">
+                  <div class="alarm-left">
+                    <div class="time-wrap">
+                      <button type="button" class="time-btn ${isEdTime ? "editing" : ""}" title="${esc(t.edit_time)}" data-action="open_time" data-entry="${esc(entryId)}" data-alarm="${esc(al.id)}" data-hour="${hour}" data-minute="${minute}"><span>${esc(timeStr)}</span><span class="edit-ico">${SVG.edit}</span></button>
+                      ${skipNext ? `<span class="chip chip-warn">${esc(t.skipped)}</span>` : ""}
                     </div>
-                  `;
-                })
-                .join("");
-
-        const dayPills = t.days
-          .map((lbl, idx) => {
-            const d = idx + 1;
-            const on = this._addDays.has(d);
-            return `<button type="button" class="day-pill ${on ? "on" : ""}" data-action="toggle_day" data-day="${d}">${this._escape(lbl)}</button>`;
-          })
-          .join("");
-
-        const addForm =
-          this._addingFor === entryId
-            ? `
-              <div class="add-form">
-                <div class="add-row">
-                  <div class="select-time">
-                    <select class="add-hour" aria-label="Hour">${numOptions(24, this._addHour)}</select>
-                    <span>:</span>
-                    <select class="add-minute" aria-label="Minute">${numOptions(60, this._addMinute)}</select>
+                    ${metaHtml}
                   </div>
-                  <input type="text" class="add-label" value="${this._escape(this._addLabel)}" placeholder="${this._escape(t.label_placeholder)}" />
-                </div>
-                <div class="add-row">
-                  <div class="day-pills">${dayPills}</div>
-                  <div class="add-btns">
-                    <button class="btn btn-primary" data-action="confirm_add" data-entry="${this._escape(entryId)}">${this._escape(t.add)}</button>
-                    <button class="btn" data-action="cancel_add">${this._escape(t.cancel)}</button>
+                  <div class="alarm-right">
+                    <button class="icon-btn ${isEdAlarm ? "open" : ""}" title="${esc(t.edit_settings)}" data-action="open_alarm_drawer" data-entry="${esc(entryId)}" data-alarm="${esc(al.id)}">${SVG.tune}</button>
+                    ${isCompanion && this._config.show_delete_button ? `<button class="icon-btn icon-danger" title="${esc(t.delete_alarm)}" data-action="delete_alarm" data-entry="${esc(entryId)}" data-alarm="${esc(al.id)}">${SVG.trash}</button>` : ""}
+                    ${this._config.show_skip_button ? `<button class="icon-btn ${skipNext ? "active" : ""}" title="${esc(skipNext ? t.restore_next : t.skip_next)}" data-action="skip_next" data-entry="${esc(entryId)}" data-alarm="${esc(al.id)}" data-skip="${skipNext ? "false" : "true"}">${SVG.skip}</button>` : ""}
+                    <label class="switch"><input type="checkbox" ${enabled ? "checked" : ""} data-action="toggle" data-entry="${esc(entryId)}" data-alarm="${esc(al.id)}" /><span class="slider"></span></label>
                   </div>
                 </div>
+                ${stepperHtml}
+                ${drawerHtml}
               </div>
-            `
-            : "";
+            `;
+          }).join("");
 
-        const footerActions = isCompanion
-          ? this._config.show_add_button
-            ? `<button class="btn-link" data-action="open_add" data-entry="${this._escape(entryId)}">+ ${this._escape(t.add_alarm_btn)}</button>`
-            : ""
-          : this._config.show_test_button
-          ? `<button class="btn-link" data-action="test_alarm" data-entry="${this._escape(entryId)}">▶ ${this._escape(t.test_alarm_btn)}</button>`
-          : "";
+      const dayPills = t.days.map((lbl, i) => `<button type="button" class="day-pill ${this._addDays.has(i + 1) ? "on" : ""}" data-action="toggle_day" data-day="${i + 1}">${esc(lbl)}</button>`).join("");
+      const addForm = this._addingFor === entryId
+        ? `<div class="add-form"><div class="add-row"><div class="select-time"><select class="add-hour">${numOptions(24, this._addHour)}</select><span>:</span><select class="add-minute">${numOptions(60, this._addMinute)}</select></div><input type="text" class="add-label" value="${esc(this._addLabel)}" placeholder="${esc(t.label_placeholder)}" /></div><div class="add-row"><div class="day-pills">${dayPills}</div><div class="add-btns"><button class="btn btn-primary" data-action="confirm_add" data-entry="${esc(entryId)}">${esc(t.add)}</button><button class="btn" data-action="cancel_add">${esc(t.cancel)}</button></div></div></div>`
+        : "";
+      const footerActions = isCompanion
+        ? (this._config.show_add_button ? `<button class="btn-link" data-action="open_add" data-entry="${esc(entryId)}">+ ${esc(t.add_alarm_btn)}</button>` : "")
+        : (this._config.show_test_button ? `<button class="btn-link" data-action="test_alarm" data-entry="${esc(entryId)}">▶ ${esc(t.test_alarm_btn)}</button>` : "");
 
-        return `
-          <div class="device-block">
-            <div class="device-header">
-              <div class="device-title-row">
-                <span class="device-name">${this._escape(a.name || stateObj.entity_id)}</span>
-                <span class="chip">${this._escape(isCompanion ? t.phone : t.ha_badge)}</span>
-                ${a.bedtime_active ? `<span class="chip chip-night">${SVG_MOON} ${this._escape(t.bedtime)}</span>` : ""}
-                ${frostOffset > 0 ? `<span class="chip chip-frost">-${frostOffset}m</span>` : ""}
-                ${pending > 0 ? `<span class="chip chip-sync">${SVG_SYNC} ${this._escape(t.pending_sync(pending))}</span>` : ""}
-              </div>
-              <div class="device-sub">${this._escape(countdown || this._formatStatus(status))}</div>
+      return `
+        <div class="device-block">
+          <div class="device-header">
+            <div class="device-title-row">
+              <span class="device-name">${esc(a.name || stateObj.entity_id)}</span>
+              <span class="chip">${esc(isCompanion ? t.phone : t.ha_badge)}</span>
+              ${a.bedtime_active ? `<span class="chip chip-night">${SVG.moon} ${esc(t.bedtime)}</span>` : ""}
+              ${frostOffset > 0 ? `<span class="chip chip-frost">-${frostOffset}m</span>` : ""}
+              ${pending > 0 ? `<span class="chip chip-sync">${SVG.sync} ${esc(t.pending_sync(pending))}</span>` : ""}
             </div>
-            ${banner}
-            <div class="alarm-list">${alarmRows}</div>
-            ${addForm}
-            ${footerActions ? `<div class="device-footer">${footerActions}</div>` : ""}
+            <div class="device-right">
+              <span class="device-sub">${esc(countdown || (t[`status_${status}`] || status))}</span>
+              <button class="icon-btn ${devDrawerOpen ? "open" : ""}" title="${esc(t.device_settings)}" data-action="open_dev_drawer" data-entry="${esc(entryId)}">${SVG.gear}</button>
+            </div>
           </div>
-        `;
-      })
-      .join("");
+          ${devDrawerOpen ? this._renderDeviceDrawer(entryId, isCompanion, this._editingDevice.draft, t) : ""}
+          ${banner}
+          <div class="alarm-list">${alarmRows}</div>
+          ${addForm}
+          ${footerActions ? `<div class="device-footer">${footerActions}</div>` : ""}
+        </div>
+      `;
+    }).join("");
 
     this.shadowRoot.innerHTML = `
       <style>
-        ha-card {
-          padding: ${compact ? "12px" : "16px"};
-          color: var(--primary-text-color);
-        }
-        .card-header {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-size: ${compact ? "1.02rem" : "1.15rem"};
-          font-weight: 600;
-          margin-bottom: ${compact ? "8px" : "12px"};
-        }
-        .card-header svg { color: var(--primary-color, #03a9f4); flex-shrink: 0; }
-        .device-block {
-          border: 1px solid var(--divider-color, rgba(255,255,255,0.12));
-          border-radius: 12px;
-          padding: ${compact ? "9px 10px" : "12px"};
-          margin-bottom: ${compact ? "8px" : "12px"};
-          background: var(--secondary-background-color, rgba(128,128,128,0.06));
-        }
+        ${SHARED_CSS}
+        ha-card { padding: ${compact ? "12px" : "16px"}; }
+        .card-header { font-size: ${compact ? "1.02rem" : "1.15rem"}; margin-bottom: ${compact ? "8px" : "12px"}; }
+        .device-block { padding: ${compact ? "9px 10px" : "12px"}; margin-bottom: ${compact ? "8px" : "12px"}; }
         .device-block:last-child { margin-bottom: 0; }
-        .device-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-          margin-bottom: ${compact ? "5px" : "8px"};
-        }
-        .device-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .device-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: ${compact ? "5px" : "8px"}; }
+        .device-title-row, .device-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .device-name { font-weight: 600; font-size: ${compact ? "0.92rem" : "0.98rem"}; }
-        .device-sub { font-size: 0.8rem; color: var(--secondary-text-color); white-space: nowrap; }
-        .chip {
-          display: inline-flex; align-items: center; gap: 4px;
-          font-size: 0.7rem; padding: 2px 7px; border-radius: 999px;
-          background: rgba(3, 169, 244, 0.16); color: var(--primary-color, #03a9f4); font-weight: 500;
-        }
-        .chip-warn { background: rgba(255, 167, 38, 0.18); color: #ffa726; }
-        .chip-night { background: rgba(126, 87, 194, 0.2); color: #b39ddb; }
-        .chip-frost { background: rgba(41, 182, 246, 0.2); color: #29b6f6; }
-        .chip-sync { background: rgba(255, 167, 38, 0.2); color: #ffa726; }
+        .device-sub { font-size: 0.78rem; color: var(--secondary-text-color); white-space: nowrap; }
         .sun-icon { color: #ffa726; }
-        @keyframes hc-pulse {
-          0% { box-shadow: 0 0 0 0 rgba(239, 83, 80, 0.55); }
-          70% { box-shadow: 0 0 0 8px rgba(239, 83, 80, 0); }
-          100% { box-shadow: 0 0 0 0 rgba(239, 83, 80, 0); }
-        }
-        .ringing-banner {
-          display: flex; align-items: center; justify-content: space-between; gap: 8px;
-          background: rgba(244, 67, 54, 0.16); border: 1px solid rgba(244, 67, 54, 0.45);
-          border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
-        }
-        .prealarm-banner {
-          display: flex; align-items: center; justify-content: space-between; gap: 8px;
-          background: rgba(255, 167, 38, 0.15); border: 1px solid rgba(255, 167, 38, 0.42);
-          border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; color: #ffa726;
-        }
+        @keyframes hc-pulse { 0% { box-shadow: 0 0 0 0 rgba(239,83,80,0.55); } 70% { box-shadow: 0 0 0 8px rgba(239,83,80,0); } 100% { box-shadow: 0 0 0 0 rgba(239,83,80,0); } }
+        .ringing-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(244,67,54,0.16); border: 1px solid rgba(244,67,54,0.45); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+        .prealarm-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(255,167,38,0.15); border: 1px solid rgba(255,167,38,0.42); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; color: #ffa726; }
         .ringing-text { display: flex; align-items: center; gap: 8px; }
         .pulse-dot { width: 10px; height: 10px; border-radius: 50%; background: #ef5350; animation: hc-pulse 1.5s infinite; }
         .ringing-actions { display: flex; gap: 6px; }
         .alarm-wrap { border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08)); }
-        .alarm-row {
-          display: flex; align-items: center; justify-content: space-between; gap: 10px;
-          padding: ${compact ? "6px 0" : "9px 0"};
-        }
+        .alarm-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: ${compact ? "6px 0" : "9px 0"}; }
         .alarm-row.disabled { opacity: 0.5; }
         .alarm-left { min-width: 0; flex: 1; }
         .time-wrap { display: flex; align-items: center; gap: 8px; }
-        .time-btn {
-          display: inline-flex; align-items: center; gap: 6px;
-          background: transparent; border: 1px solid transparent; border-radius: 8px;
-          color: var(--primary-text-color); font-size: ${compact ? "1.3rem" : "1.55rem"};
-          font-weight: 600; font-family: inherit; font-variant-numeric: tabular-nums;
-          padding: 1px 6px 1px 2px; cursor: pointer; letter-spacing: -0.02em;
-        }
-        .time-btn:hover, .time-btn.editing {
-          border-color: var(--primary-color, #03a9f4);
-          background: rgba(3, 169, 244, 0.08);
-        }
+        .time-btn { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--primary-text-color); font-size: ${compact ? "1.3rem" : "1.52rem"}; font-weight: 600; font-family: inherit; font-variant-numeric: tabular-nums; padding: 1px 6px 1px 2px; cursor: pointer; letter-spacing: -0.02em; }
+        .time-btn:hover, .time-btn.editing { border-color: var(--primary-color, #03a9f4); background: rgba(3,169,244,0.08); }
         .edit-ico { opacity: 0.35; display: inline-flex; align-items: center; color: var(--secondary-text-color); }
         .time-btn:hover .edit-ico, .time-btn.editing .edit-ico { opacity: 0.9; color: var(--primary-color, #03a9f4); }
-        .time-stepper {
-          display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-          padding: 8px 10px; margin-bottom: 8px; border-radius: 10px;
-          background: var(--card-background-color, rgba(0,0,0,0.18));
-          border: 1px solid var(--primary-color, #03a9f4);
-        }
+        .time-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; margin-bottom: 8px; border-radius: 10px; background: var(--card-background-color, rgba(0,0,0,0.18)); border: 1px solid var(--primary-color, #03a9f4); }
         .step-group { display: inline-flex; align-items: center; gap: 4px; }
-        .step-btn {
-          min-width: 28px; height: 28px; border-radius: 7px;
-          border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
-          background: transparent; color: var(--primary-text-color);
-          font-size: 0.8rem; font-weight: 600; cursor: pointer; padding: 0 6px;
-        }
-        .step-btn:hover { border-color: var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); }
+        .step-btn { min-width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--divider-color, rgba(255,255,255,0.2)); background: transparent; color: var(--primary-text-color); font-size: 0.8rem; font-weight: 600; cursor: pointer; padding: 0 6px; }
         .step-val { min-width: 26px; text-align: center; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-        .step-colon { font-weight: 700; font-size: 1.05rem; opacity: 0.6; }
+        .step-colon { font-weight: 700; opacity: 0.6; }
         .step-actions { display: flex; gap: 6px; margin-left: auto; }
-        .alarm-meta {
-          font-size: 0.78rem; color: var(--secondary-text-color);
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 2px;
-        }
-        .alarm-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-        .icon-btn {
-          display: inline-flex; align-items: center; justify-content: center;
-          background: transparent; border: 1px solid var(--divider-color, rgba(255,255,255,0.16));
-          border-radius: 8px; color: var(--secondary-text-color);
-          width: 32px; height: 28px; cursor: pointer; padding: 0;
-        }
-        .icon-btn:hover { border-color: var(--primary-color, #03a9f4); color: var(--primary-text-color); }
-        .icon-btn.active { border-color: #ffa726; color: #ffa726; background: rgba(255, 167, 38, 0.14); }
-        .icon-btn.icon-danger:hover { border-color: #ef5350; color: #ef5350; }
-        .switch { position: relative; display: inline-block; width: 42px; height: 24px; }
-        .switch input { opacity: 0; width: 0; height: 0; }
-        .slider {
-          position: absolute; cursor: pointer; inset: 0;
-          background-color: rgba(150, 150, 150, 0.35); transition: 0.2s; border-radius: 24px;
-        }
-        .slider:before {
-          position: absolute; content: ""; height: 18px; width: 18px;
-          left: 3px; bottom: 3px; background-color: #fff; transition: 0.2s; border-radius: 50%;
-        }
-        input:checked + .slider { background-color: var(--primary-color, #03a9f4); }
-        input:checked + .slider:before { transform: translateX(18px); }
-        .btn {
-          border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
-          background: transparent; color: var(--primary-text-color);
-          border-radius: 8px; padding: 6px 10px; cursor: pointer; font-weight: 500; font-size: 0.82rem;
-        }
-        .btn-primary, .btn-snooze { background: var(--primary-color, #03a9f4); color: #fff; border-color: transparent; }
-        .btn-dismiss { background: #ef5350; color: #fff; border-color: transparent; }
+        .alarm-meta { font-size: 0.78rem; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 2px; }
+        .alarm-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .drawer { margin: 4px 0 10px; padding: 12px; border-radius: 10px; background: var(--card-background-color, rgba(0,0,0,0.22)); border: 1px solid var(--primary-color, #03a9f4); }
+        .drawer-title { font-weight: 600; font-size: 0.88rem; margin-bottom: 10px; color: var(--primary-color, #03a9f4); }
+        .drawer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+        .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; color: var(--secondary-text-color); }
+        .field-wide { grid-column: 1 / -1; }
+        .check-row { flex-direction: row; align-items: center; gap: 8px; color: var(--primary-text-color); cursor: pointer; padding-top: 4px; }
+        .light-chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 110px; overflow-y: auto; padding-top: 2px; }
+        .light-chip { border: 1px solid var(--divider-color, rgba(255,255,255,0.2)); background: transparent; color: var(--secondary-text-color); border-radius: 999px; padding: 3px 9px; font-size: 0.74rem; cursor: pointer; }
+        .light-chip.on { background: rgba(255,167,38,0.2); border-color: #ffa726; color: #ffa726; font-weight: 500; }
+        .drawer-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08)); }
         .device-footer { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08)); }
-        .btn-link {
-          background: transparent; border: none; color: var(--primary-color, #03a9f4);
-          cursor: pointer; font-size: 0.84rem; font-weight: 500; padding: 2px 0;
-        }
-        .add-form {
-          display: flex; flex-direction: column; gap: 8px;
-          margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08));
-        }
+        .add-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08)); }
         .add-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
         .select-time { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
-        .add-form select, .add-form input {
-          background: var(--card-background-color, rgba(255,255,255,0.05));
-          border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
-          color: var(--primary-text-color); border-radius: 8px; padding: 6px 8px; font-family: inherit;
-        }
         .add-label { flex: 1; min-width: 110px; }
-        .day-pills { display: flex; gap: 4px; }
-        .day-pill {
-          width: 26px; height: 26px; border-radius: 50%;
-          border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
-          background: transparent; color: var(--secondary-text-color);
-          font-size: 0.72rem; font-weight: 600; cursor: pointer; padding: 0;
-        }
-        .day-pill.on { background: var(--primary-color, #03a9f4); border-color: transparent; color: #fff; }
         .add-btns { display: flex; gap: 6px; }
-        .empty-row { font-size: 0.85rem; color: var(--secondary-text-color); padding: 10px 2px; }
       </style>
       <ha-card>
-        ${title ? `<div class="card-header">${SVG_ALARM}<span>${title}</span></div>` : ""}
-        ${
-          entities.length === 0
-            ? `<div class="empty-row">${this._escape(t.no_devices)}</div>`
-            : deviceBlocks
-        }
+        ${title ? `<div class="card-header">${SVG.alarm}<span>${title}</span></div>` : ""}
+        ${entities.length === 0 ? `<div class="empty-row">${esc(t.no_devices)}</div>` : deviceBlocks}
       </ha-card>
     `;
-
     this._bindEvents();
+  }
+
+  _findDevice(entryId) {
+    return getHassClockStatusEntities(this._hass, this._config.entities).find((s) => s.attributes?.entry_id === entryId);
+  }
+
+  _syncAlarmDraftFromDom() {
+    const r = this.shadowRoot;
+    if (!r || !this._editingAlarm) return;
+    const d = this._editingAlarm.draft;
+    const val = (id) => r.getElementById(id)?.value;
+    const chk = (id) => Boolean(r.getElementById(id)?.checked);
+    if (r.getElementById("ed_label")) d.label = val("ed_label");
+    if (r.getElementById("ed_speaker")) d.speaker_entity_id = val("ed_speaker");
+    if (r.getElementById("ed_volume")) d.volume = Number(val("ed_volume"));
+    if (r.getElementById("ed_sound_uri")) d.sound_uri = val("ed_sound_uri");
+    if (r.getElementById("ed_wakeup")) d.wake_up_light = chk("ed_wakeup");
+    if (r.getElementById("ed_sunrise_min")) d.wake_up_duration = Number(val("ed_sunrise_min"));
+    if (r.getElementById("ed_snooze_min")) d.snooze_minutes = Number(val("ed_snooze_min"));
+    if (r.getElementById("ed_only_home")) d.only_when_home = chk("ed_only_home");
+    if (r.getElementById("ed_skip_entity")) d.skip_condition_entity = val("ed_skip_entity");
+    if (r.getElementById("ed_skip_state")) d.skip_condition_state = val("ed_skip_state");
+    if (r.getElementById("ed_on_ring")) d.ha_on_ring_entity = val("ed_on_ring");
+    if (r.getElementById("ed_on_dismiss")) d.ha_on_dismiss_entity = val("ed_on_dismiss");
   }
 
   _bindEvents() {
@@ -805,32 +775,23 @@ class HassClockCard extends HTMLElement {
     root.querySelectorAll('input[data-action="toggle"]').forEach((el) => {
       el.addEventListener("change", (ev) => {
         const t = ev.currentTarget;
-        this._callService("set_alarm", {
-          entry_id: t.dataset.entry,
-          alarm_id: t.dataset.alarm,
-          enabled: t.checked,
-        });
+        this._callService("set_alarm", { entry_id: t.dataset.entry, alarm_id: t.dataset.alarm, enabled: t.checked });
       });
     });
 
+    const volSlider = root.getElementById("ed_volume");
+    if (volSlider) {
+      volSlider.addEventListener("input", (e) => {
+        const lbl = root.getElementById("ed_vol_lbl");
+        if (lbl) lbl.textContent = `${e.target.value}%`;
+      });
+    }
     const addHourEl = root.querySelector(".add-hour");
-    if (addHourEl) {
-      addHourEl.addEventListener("change", (e) => {
-        this._addHour = Number(e.target.value);
-      });
-    }
+    if (addHourEl) addHourEl.addEventListener("change", (e) => { this._addHour = Number(e.target.value); });
     const addMinEl = root.querySelector(".add-minute");
-    if (addMinEl) {
-      addMinEl.addEventListener("change", (e) => {
-        this._addMinute = Number(e.target.value);
-      });
-    }
+    if (addMinEl) addMinEl.addEventListener("change", (e) => { this._addMinute = Number(e.target.value); });
     const addLblEl = root.querySelector(".add-label");
-    if (addLblEl) {
-      addLblEl.addEventListener("input", (e) => {
-        this._addLabel = e.target.value;
-      });
-    }
+    if (addLblEl) addLblEl.addEventListener("input", (e) => { this._addLabel = e.target.value; });
 
     root.querySelectorAll("button[data-action]").forEach((btn) => {
       btn.addEventListener("click", (ev) => {
@@ -841,76 +802,125 @@ class HassClockCard extends HTMLElement {
         if (act === "snooze" || act === "dismiss" || act === "test_alarm") {
           this._callService(act, { entry_id: entryId });
         } else if (act === "skip_next") {
-          this._callService("set_alarm", {
-            entry_id: entryId,
-            alarm_id: b.dataset.alarm,
-            skip_next: b.dataset.skip === "true",
-          });
+          this._callService("set_alarm", { entry_id: entryId, alarm_id: b.dataset.alarm, skip_next: b.dataset.skip === "true" });
         } else if (act === "delete_alarm") {
-          this._callService("delete_alarm", {
-            entry_id: entryId,
-            alarm_id: b.dataset.alarm,
-          });
+          this._callService("delete_alarm", { entry_id: entryId, alarm_id: b.dataset.alarm });
         } else if (act === "open_time") {
           const aid = b.dataset.alarm;
-          if (this._editing && this._editing.entryId === entryId && this._editing.alarmId === aid) {
-            this._editing = null;
-          } else {
-            this._editing = {
-              entryId,
-              alarmId: aid,
-              hour: Number(b.dataset.hour) || 0,
-              minute: Number(b.dataset.minute) || 0,
-            };
-          }
+          this._editingAlarm = null;
+          this._editingTime = (this._editingTime && this._editingTime.entryId === entryId && this._editingTime.alarmId === aid)
+            ? null : { entryId, alarmId: aid, hour: Number(b.dataset.hour) || 0, minute: Number(b.dataset.minute) || 0 };
           this._render();
-        } else if (act === "step_h" && this._editing) {
-          const delta = Number(b.dataset.delta) || 0;
-          this._editing.hour = (this._editing.hour + delta + 24) % 24;
+        } else if (act === "step_h" && this._editingTime) {
+          this._editingTime.hour = (this._editingTime.hour + Number(b.dataset.delta) + 24) % 24;
           this._render();
-        } else if (act === "step_m" && this._editing) {
-          const delta = Number(b.dataset.delta) || 0;
-          this._editing.minute = (this._editing.minute + delta + 60) % 60;
+        } else if (act === "step_m" && this._editingTime) {
+          this._editingTime.minute = (this._editingTime.minute + Number(b.dataset.delta) + 60) % 60;
           this._render();
-        } else if (act === "save_time" && this._editing) {
-          const ed = this._editing;
-          this._editing = null;
-          this._callService("set_alarm", {
-            entry_id: ed.entryId,
-            alarm_id: ed.alarmId,
-            hour: ed.hour,
-            minute: ed.minute,
-          });
+        } else if (act === "save_time" && this._editingTime) {
+          const ed = this._editingTime;
+          this._editingTime = null;
+          this._callService("set_alarm", { entry_id: ed.entryId, alarm_id: ed.alarmId, hour: ed.hour, minute: ed.minute });
           this._render();
         } else if (act === "cancel_time") {
-          this._editing = null;
+          this._editingTime = null;
+          this._render();
+        } else if (act === "open_alarm_drawer") {
+          const aid = b.dataset.alarm;
+          this._editingTime = null;
+          this._editingDevice = null;
+          if (this._editingAlarm && this._editingAlarm.entryId === entryId && this._editingAlarm.alarmId === aid) {
+            this._editingAlarm = null;
+          } else {
+            const dev = this._findDevice(entryId);
+            const al = (dev?.attributes?.alarms || []).find((x) => String(x.id) === String(aid)) || {};
+            this._editingAlarm = { entryId, alarmId: aid, draft: JSON.parse(JSON.stringify(al)) };
+          }
+          this._render();
+        } else if (act === "ed_day" && this._editingAlarm) {
+          this._syncAlarmDraftFromDom();
+          const d = Number(b.dataset.day);
+          const set = new Set(this._editingAlarm.draft.days || []);
+          if (set.has(d)) set.delete(d); else set.add(d);
+          this._editingAlarm.draft.days = Array.from(set).sort((x, y) => x - y);
+          this._render();
+        } else if (act === "ed_light" && this._editingAlarm) {
+          this._syncAlarmDraftFromDom();
+          const eid = b.dataset.eid;
+          const set = new Set(this._editingAlarm.draft.wake_up_lights || []);
+          if (set.has(eid)) set.delete(eid); else set.add(eid);
+          this._editingAlarm.draft.wake_up_lights = Array.from(set);
+          this._render();
+        } else if (act === "save_alarm_drawer" && this._editingAlarm) {
+          this._syncAlarmDraftFromDom();
+          const { entryId: eId, alarmId, draft } = this._editingAlarm;
+          const spkEid = String(draft.speaker_entity_id || "");
+          const spkName = spkEid ? (this._hass?.states?.[spkEid]?.attributes?.friendly_name || spkEid) : "Phone";
+          this._editingAlarm = null;
+          this._callService("set_alarm", {
+            entry_id: eId,
+            alarm_id: alarmId,
+            label: draft.label || "",
+            days: draft.days || [],
+            speaker_type: spkEid ? "ha_speaker" : "phone",
+            speaker_entity_id: spkEid,
+            speaker: spkName,
+            volume: Number(draft.volume ?? 65),
+            sound_uri: draft.sound_uri || "",
+            wake_up_light: Boolean(draft.wake_up_light),
+            wake_up_duration: Number(draft.wake_up_duration ?? 15),
+            wake_up_lights: draft.wake_up_lights || [],
+            snooze_minutes: Number(draft.snooze_minutes ?? 9),
+            only_when_home: Boolean(draft.only_when_home),
+            skip_condition_entity: draft.skip_condition_entity || "",
+            skip_condition_state: draft.skip_condition_state || "",
+            ha_on_ring_entity: draft.ha_on_ring_entity || "",
+            ha_on_dismiss_entity: draft.ha_on_dismiss_entity || "",
+          });
+          this._render();
+        } else if (act === "cancel_alarm_drawer") {
+          this._editingAlarm = null;
+          this._render();
+        } else if (act === "open_dev_drawer") {
+          this._editingAlarm = null;
+          if (this._editingDevice && this._editingDevice.entryId === entryId) {
+            this._editingDevice = null;
+          } else {
+            const dev = this._findDevice(entryId);
+            const ds = dev?.attributes?.device_settings || {};
+            this._editingDevice = { entryId, draft: { person_entity: dev?.attributes?.person || "", ...ds } };
+          }
+          this._render();
+        } else if (act === "save_dev_drawer" && this._editingDevice) {
+          const eId = this._editingDevice.entryId;
+          const payload = {
+            entry_id: eId,
+            person_entity: root.getElementById("dev_person")?.value || "",
+            physical_button_enabled: Boolean(root.getElementById("dev_btn_en")?.checked),
+            physical_button_entity: root.getElementById("dev_btn_ent")?.value || "",
+            physical_button_single: root.getElementById("dev_btn_1")?.value || "snooze",
+            physical_button_double: root.getElementById("dev_btn_2")?.value || "snooze_short",
+            physical_button_long: root.getElementById("dev_btn_long")?.value || "dismiss",
+          };
+          if (root.getElementById("dev_dnd")) payload.turn_off_dnd_on_alarm = Boolean(root.getElementById("dev_dnd").checked);
+          this._editingDevice = null;
+          this._callService("update_settings", payload);
+          this._render();
+        } else if (act === "cancel_dev_drawer") {
+          this._editingDevice = null;
           this._render();
         } else if (act === "open_add") {
-          this._addingFor = entryId;
-          this._addHour = 7;
-          this._addMinute = 30;
-          this._addLabel = "";
-          this._addDays = new Set([1, 2, 3, 4, 5]);
+          this._addingFor = entryId; this._addHour = 7; this._addMinute = 30; this._addLabel = ""; this._addDays = new Set([1, 2, 3, 4, 5]);
           this._render();
         } else if (act === "cancel_add") {
-          this._addingFor = null;
-          this._render();
+          this._addingFor = null; this._render();
         } else if (act === "toggle_day") {
           const d = Number(b.dataset.day);
-          if (this._addDays.has(d)) this._addDays.delete(d);
-          else this._addDays.add(d);
+          if (this._addDays.has(d)) this._addDays.delete(d); else this._addDays.add(d);
           this._render();
         } else if (act === "confirm_add") {
-          this._callService("create_alarm", {
-            entry_id: entryId,
-            hour: Number.isFinite(this._addHour) ? this._addHour : 7,
-            minute: Number.isFinite(this._addMinute) ? this._addMinute : 30,
-            days: Array.from(this._addDays).sort((x, y) => x - y),
-            label: String(this._addLabel || "").trim(),
-            enabled: true,
-          });
-          this._addingFor = null;
-          this._render();
+          this._callService("create_alarm", { entry_id: entryId, hour: this._addHour, minute: this._addMinute, days: Array.from(this._addDays).sort((x, y) => x - y), label: String(this._addLabel || "").trim(), enabled: true });
+          this._addingFor = null; this._render();
         }
       });
     });
@@ -918,122 +928,612 @@ class HassClockCard extends HTMLElement {
 }
 
 class HassClockCardEditor extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({ mode: "open" });
-    this._config = {};
-    this._hass = null;
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  set hass(hass) {
-    const prevLang = this._hass?.locale?.language || this._hass?.language;
-    this._hass = hass;
-    const newLang = hass?.locale?.language || hass?.language;
-    if (prevLang !== newLang) this._render();
-  }
-
-  _emit() {
-    this.dispatchEvent(
-      new CustomEvent("config-changed", {
-        detail: { config: this._config },
-        bubbles: true,
-        composed: true,
-      })
-    );
-  }
-
-  _escape(s) {
-    return String(s ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
+  constructor() { super(); this.attachShadow({ mode: "open" }); this._config = {}; this._hass = null; }
+  setConfig(c) { this._config = { ...c }; this._render(); }
+  set hass(h) { const p = this._hass?.language; this._hass = h; if (p !== h?.language) this._render(); }
+  _emit() { this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true })); }
   _render() {
     if (!this.shadowRoot) return;
     const t = getDict(this._hass);
     const title = this._config.title !== undefined ? this._config.title : "HassClock";
     const ents = (this._config.entities || []).join(", ");
-    const compact = Boolean(this._config.compact);
-    const showAdd = this._config.show_add_button !== false;
-    const showSkip = this._config.show_skip_button !== false;
-    const showTest = this._config.show_test_button !== false;
-    const showMeta = this._config.show_meta !== false;
-    const showDel = Boolean(this._config.show_delete_button);
-
     this.shadowRoot.innerHTML = `
-      <style>
-        .ed { display: flex; flex-direction: column; gap: 11px; padding: 8px 0; }
-        label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
-        input[type="text"] {
-          padding: 8px; border-radius: 8px;
-          border: 1px solid var(--divider-color, #444);
-          background: var(--card-background-color, transparent);
-          color: var(--primary-text-color);
-        }
-        .row { flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
-      </style>
+      <style>.ed{display:flex;flex-direction:column;gap:10px;padding:8px 0}label{display:flex;flex-direction:column;gap:4px;font-size:.85rem}input[type=text]{padding:8px;border-radius:8px;border:1px solid var(--divider-color,#444);background:var(--card-background-color,transparent);color:var(--primary-text-color)}.row{flex-direction:row;align-items:center;gap:8px;cursor:pointer}</style>
       <div class="ed">
-        <label>
-          ${this._escape(t.ed_title)}
-          <input id="title" type="text" value="${this._escape(title)}" />
-        </label>
-        <label>
-          ${this._escape(t.ed_entities)}
-          <input id="entities" type="text" value="${this._escape(ents)}" placeholder="sensor.hassclock_phone_status" />
-        </label>
-        <label class="row"><input id="compact" type="checkbox" ${compact ? "checked" : ""} />${this._escape(t.ed_compact)}</label>
-        <label class="row"><input id="showAdd" type="checkbox" ${showAdd ? "checked" : ""} />${this._escape(t.ed_show_add)}</label>
-        <label class="row"><input id="showSkip" type="checkbox" ${showSkip ? "checked" : ""} />${this._escape(t.ed_show_skip)}</label>
-        <label class="row"><input id="showTest" type="checkbox" ${showTest ? "checked" : ""} />${this._escape(t.ed_show_test)}</label>
-        <label class="row"><input id="showMeta" type="checkbox" ${showMeta ? "checked" : ""} />${this._escape(t.ed_show_meta)}</label>
-        <label class="row"><input id="showDel" type="checkbox" ${showDel ? "checked" : ""} />${this._escape(t.ed_show_delete)}</label>
-      </div>
-    `;
-
-    this.shadowRoot.getElementById("title").addEventListener("change", (e) => {
-      this._config = { ...this._config, title: e.target.value };
-      this._emit();
+        <label>${esc(t.ed_title)}<input id="title" type="text" value="${esc(title)}" /></label>
+        <label>${esc(t.ed_entities)}<input id="entities" type="text" value="${esc(ents)}" placeholder="sensor.hassclock_phone_status" /></label>
+        <label class="row"><input id="compact" type="checkbox" ${this._config.compact ? "checked" : ""} />${esc(t.ed_compact)}</label>
+        <label class="row"><input id="showAdd" type="checkbox" ${this._config.show_add_button !== false ? "checked" : ""} />${esc(t.ed_show_add)}</label>
+        <label class="row"><input id="showSkip" type="checkbox" ${this._config.show_skip_button !== false ? "checked" : ""} />${esc(t.ed_show_skip)}</label>
+        <label class="row"><input id="showTest" type="checkbox" ${this._config.show_test_button !== false ? "checked" : ""} />${esc(t.ed_show_test)}</label>
+        <label class="row"><input id="showMeta" type="checkbox" ${this._config.show_meta !== false ? "checked" : ""} />${esc(t.ed_show_meta)}</label>
+        <label class="row"><input id="showDel" type="checkbox" ${this._config.show_delete_button ? "checked" : ""} />${esc(t.ed_show_delete)}</label>
+      </div>`;
+    this.shadowRoot.getElementById("title").addEventListener("change", (e) => { this._config = { ...this._config, title: e.target.value }; this._emit(); });
+    this.shadowRoot.getElementById("entities").addEventListener("change", (e) => { this._config = { ...this._config, entities: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) }; this._emit(); });
+    [["compact", "compact"], ["showAdd", "show_add_button"], ["showSkip", "show_skip_button"], ["showTest", "show_test_button"], ["showMeta", "show_meta"], ["showDel", "show_delete_button"]].forEach(([id, key]) => {
+      this.shadowRoot.getElementById(id).addEventListener("change", (e) => { this._config = { ...this._config, [key]: e.target.checked }; this._emit(); });
     });
-    this.shadowRoot.getElementById("entities").addEventListener("change", (e) => {
-      const list = e.target.value.split(",").map((s) => s.trim()).filter(Boolean);
-      this._config = { ...this._config, entities: list };
-      this._emit();
-    });
-    const bindBool = (id, key) => {
-      this.shadowRoot.getElementById(id).addEventListener("change", (e) => {
-        this._config = { ...this._config, [key]: e.target.checked };
-        this._emit();
-      });
-    };
-    bindBool("compact", "compact");
-    bindBool("showAdd", "show_add_button");
-    bindBool("showSkip", "show_skip_button");
-    bindBool("showTest", "show_test_button");
-    bindBool("showMeta", "show_meta");
-    bindBool("showDel", "show_delete_button");
   }
 }
 
-if (!customElements.get("hassclock-card")) {
-  customElements.define("hassclock-card", HassClockCard);
-}
-if (!customElements.get("hassclock-card-editor")) {
-  customElements.define("hassclock-card-editor", HassClockCardEditor);
+// ============================================================================
+// 2. CUSTOM:HASSCLOCK-TIMERS-CARD (Native HA timer.* + Paired Phone Timers)
+// ============================================================================
+
+class HassClockTimersCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+    this._hass = null;
+    this._ticker = null;
+    this._customMin = 10;
+    this._quickTarget = "";
+    this._lastSig = "";
+  }
+  static getConfigElement() { return document.createElement("hassclock-timers-card-editor"); }
+  static getStubConfig() { return { title: "Timers", entities: [], show_phone_timers: true, show_presets: true }; }
+  setConfig(c) {
+    this._config = {
+      title: c.title !== undefined ? c.title : "Timers",
+      entities: Array.isArray(c.entities) ? c.entities : [],
+      show_phone_timers: c.show_phone_timers !== false,
+      show_presets: c.show_presets !== false,
+    };
+    this._lastSig = "";
+    this._render();
+  }
+  connectedCallback() {
+    this._ticker = setInterval(() => this._updateLiveCounters(), 1000);
+  }
+  disconnectedCallback() {
+    if (this._ticker) { clearInterval(this._ticker); this._ticker = null; }
+  }
+  set hass(hass) {
+    this._hass = hass;
+    const sig = this._sig();
+    if (sig !== this._lastSig) { this._lastSig = sig; this._render(); }
+  }
+  getCardSize() { return 3; }
+
+  _getHaTimers() {
+    if (!this._hass?.states) return [];
+    const filter = this._config.entities || [];
+    if (filter.length > 0) return filter.map((e) => this._hass.states[e]).filter(Boolean);
+    return Object.values(this._hass.states)
+      .filter((s) => s.entity_id.startsWith("timer."))
+      .sort((a, b) => (a.attributes?.friendly_name || a.entity_id).localeCompare(b.attributes?.friendly_name || b.entity_id));
+  }
+  _getPhoneTimers() {
+    if (!this._config.show_phone_timers) return [];
+    const out = [];
+    getHassClockStatusEntities(this._hass).forEach((s) => {
+      if (s.attributes?.mode !== "companion") return;
+      (s.attributes.timers || []).forEach((tm) => {
+        out.push({ entry_id: s.attributes.entry_id, device_name: s.attributes.name, ...tm });
+      });
+    });
+    return out;
+  }
+  _sig() {
+    return (this._hass?.language || "en") + "|" +
+      JSON.stringify(this._getHaTimers().map((t) => [t.entity_id, t.state, t.attributes.finishes_at, t.attributes.remaining, t.attributes.duration])) +
+      "|" + JSON.stringify(this._getPhoneTimers());
+  }
+  _haRemainingSec(st) {
+    if (st.state === "active" && st.attributes?.finishes_at) {
+      return Math.max(0, Math.ceil((Date.parse(st.attributes.finishes_at) - Date.now()) / 1000));
+    }
+    if (st.state === "paused") return parseDurationSec(st.attributes?.remaining);
+    return parseDurationSec(st.attributes?.duration);
+  }
+  _phoneRemainingSec(tm) {
+    if (tm.state === "running" && tm.ends_at_ms > 0) return Math.max(0, Math.ceil((tm.ends_at_ms - Date.now()) / 1000));
+    return Number(tm.remaining_sec ?? tm.duration_sec ?? 0);
+  }
+  _updateLiveCounters() {
+    if (!this.shadowRoot || !this._hass) return;
+    this.shadowRoot.querySelectorAll("[data-ha-rem]").forEach((el) => {
+      const st = this._hass.states[el.dataset.haRem];
+      if (st && st.state === "active") el.textContent = fmtHms(this._haRemainingSec(st));
+    });
+    this.shadowRoot.querySelectorAll("[data-ph-ends]").forEach((el) => {
+      const ends = Number(el.dataset.phEnds || 0);
+      if (ends > 0) el.textContent = fmtHms(Math.max(0, Math.ceil((ends - Date.now()) / 1000)));
+    });
+  }
+
+  _render() {
+    if (!this.shadowRoot) return;
+    const t = getDict(this._hass);
+    const title = esc(this._config.title || "");
+    const haTimers = this._getHaTimers();
+    const phoneTimers = this._getPhoneTimers();
+    const companions = getHassClockStatusEntities(this._hass).filter((s) => s.attributes?.mode === "companion");
+
+    const targets = [
+      ...haTimers.map((s) => ({ val: `ha:${s.entity_id}`, lbl: `${s.attributes?.friendly_name || s.entity_id} (HA)` })),
+      ...companions.map((s) => ({ val: `ph:${s.attributes.entry_id}`, lbl: `${s.attributes.name} (${t.phone})` })),
+    ];
+    if (!this._quickTarget && targets.length > 0) this._quickTarget = targets[0].val;
+
+    const haRows = haTimers.map((s) => {
+      const rem = this._haRemainingSec(s);
+      const isAct = s.state === "active";
+      const isPaused = s.state === "paused";
+      return `
+        <div class="tm-row ${isAct ? "running" : ""}">
+          <div class="tm-left">
+            <div class="tm-head"><span class="tm-name">${esc(s.attributes?.friendly_name || s.entity_id)}</span><span class="chip">${esc(t.ha_timer_badge)}</span></div>
+            <div class="tm-time" data-ha-rem="${esc(s.entity_id)}">${esc(fmtHms(rem))}</div>
+          </div>
+          <div class="tm-actions">
+            ${isAct
+              ? `<button class="btn" data-act="ha_add" data-eid="${esc(s.entity_id)}">+1m</button><button class="btn" data-act="ha_pause" data-eid="${esc(s.entity_id)}">${esc(t.pause)}</button><button class="btn btn-danger" data-act="ha_cancel" data-eid="${esc(s.entity_id)}">${esc(t.stop)}</button>`
+              : isPaused
+              ? `<button class="btn btn-primary" data-act="ha_start" data-eid="${esc(s.entity_id)}">${esc(t.resume)}</button><button class="btn" data-act="ha_cancel" data-eid="${esc(s.entity_id)}">${esc(t.reset)}</button>`
+              : `<button class="btn btn-primary" data-act="ha_start" data-eid="${esc(s.entity_id)}">${esc(t.start)}</button>`}
+          </div>
+        </div>`;
+    }).join("");
+
+    const phRows = phoneTimers.map((tm) => {
+      const rem = this._phoneRemainingSec(tm);
+      const isRun = tm.state === "running";
+      return `
+        <div class="tm-row ${isRun ? "running" : ""}">
+          <div class="tm-left">
+            <div class="tm-head"><span class="tm-name">${esc(tm.label || fmtHms(tm.duration_sec))}</span><span class="chip chip-green">${esc(tm.device_name || t.phone_timer_badge)}</span></div>
+            <div class="tm-time" data-ph-ends="${isRun ? tm.ends_at_ms : 0}">${esc(fmtHms(rem))}</div>
+          </div>
+          <div class="tm-actions">
+            ${isRun
+              ? `<button class="btn" data-act="ph_pause" data-entry="${esc(tm.entry_id)}" data-tid="${esc(tm.id)}">${esc(t.pause)}</button><button class="btn btn-danger" data-act="ph_cancel" data-entry="${esc(tm.entry_id)}" data-tid="${esc(tm.id)}">${esc(t.stop)}</button>`
+              : `<button class="btn btn-primary" data-act="ph_start" data-entry="${esc(tm.entry_id)}" data-tid="${esc(tm.id)}" data-dur="${Number(tm.duration_sec || 300)}">${esc(t.start)}</button>`}
+          </div>
+        </div>`;
+    }).join("");
+
+    const presetsHtml = this._config.show_presets && targets.length > 0
+      ? `<div class="preset-box">
+          <div class="preset-top">
+            <span class="preset-lbl">${esc(t.quick_timer)}</span>
+            <select id="tm_target">${targets.map((x) => `<option value="${esc(x.val)}" ${x.val === this._quickTarget ? "selected" : ""}>${esc(x.lbl)}</option>`).join("")}</select>
+          </div>
+          <div class="preset-btns">
+            ${[3, 5, 10, 15, 30].map((m) => `<button class="btn" data-act="preset" data-min="${m}">${m}m</button>`).join("")}
+            <input type="number" id="tm_custom_min" min="1" max="360" value="${this._customMin}" style="width:58px" />
+            <button class="btn btn-primary" data-act="preset_custom">${esc(t.start)}</button>
+          </div>
+        </div>`
+      : "";
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_CSS}
+        ha-card { padding: 16px; }
+        .card-header { font-size: 1.15rem; margin-bottom: 12px; }
+        .tm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; border: 1px solid var(--divider-color, rgba(255,255,255,0.12)); background: var(--secondary-background-color, rgba(128,128,128,0.06)); }
+        .tm-row.running { border-color: var(--primary-color, #03a9f4); background: rgba(3,169,244,0.08); }
+        .tm-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+        .tm-name { font-size: 0.86rem; font-weight: 600; }
+        .tm-time { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+        .tm-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .preset-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.1)); display: flex; flex-direction: column; gap: 8px; }
+        .preset-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        .preset-lbl { font-size: 0.82rem; font-weight: 600; color: var(--secondary-text-color); }
+        .preset-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      </style>
+      <ha-card>
+        ${title ? `<div class="card-header">${SVG.timer}<span>${title}</span></div>` : ""}
+        ${haRows || phRows ? (haRows + phRows) : `<div class="empty-row">${esc(t.no_timers)}</div>`}
+        ${presetsHtml}
+      </ha-card>`;
+
+    const tgt = this.shadowRoot.getElementById("tm_target");
+    if (tgt) tgt.addEventListener("change", (e) => { this._quickTarget = e.target.value; });
+    const cMin = this.shadowRoot.getElementById("tm_custom_min");
+    if (cMin) cMin.addEventListener("change", (e) => { this._customMin = Math.max(1, Number(e.target.value) || 5); });
+
+    this.shadowRoot.querySelectorAll("button[data-act]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        const b = ev.currentTarget;
+        const a = b.dataset.act;
+        if (!this._hass) return;
+        if (a === "ha_start") this._hass.callService("timer", "start", { entity_id: b.dataset.eid });
+        else if (a === "ha_pause") this._hass.callService("timer", "pause", { entity_id: b.dataset.eid });
+        else if (a === "ha_cancel") this._hass.callService("timer", "cancel", { entity_id: b.dataset.eid });
+        else if (a === "ha_add") this._hass.callService("timer", "change", { entity_id: b.dataset.eid, duration: "00:01:00" });
+        else if (a === "ph_start") this._hass.callService("hassclock", "timer_action", { entry_id: b.dataset.entry, action: "start", timer_id: b.dataset.tid, duration_sec: Number(b.dataset.dur) });
+        else if (a === "ph_pause") this._hass.callService("hassclock", "timer_action", { entry_id: b.dataset.entry, action: "pause", timer_id: b.dataset.tid });
+        else if (a === "ph_cancel") this._hass.callService("hassclock", "timer_action", { entry_id: b.dataset.entry, action: "cancel", timer_id: b.dataset.tid });
+        else if (a === "preset" || a === "preset_custom") {
+          const mins = a === "preset" ? Number(b.dataset.min) : this._customMin;
+          const tVal = this._quickTarget || "";
+          if (tVal.startsWith("ha:")) {
+            this._hass.callService("timer", "start", { entity_id: tVal.slice(3), duration: fmtHms(mins * 60).padStart(8, "00:") });
+          } else if (tVal.startsWith("ph:")) {
+            this._hass.callService("hassclock", "timer_action", { entry_id: tVal.slice(3), action: "start", duration_sec: mins * 60, label: `${mins}m` });
+          }
+        }
+      });
+    });
+  }
 }
 
+class HassClockTimersCardEditor extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }); this._config = {}; this._hass = null; }
+  setConfig(c) { this._config = { ...c }; this._render(); }
+  set hass(h) { this._hass = h; this._render(); }
+  _emit() { this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true })); }
+  _render() {
+    if (!this.shadowRoot) return;
+    const t = getDict(this._hass);
+    this.shadowRoot.innerHTML = `
+      <style>.ed{display:flex;flex-direction:column;gap:10px;padding:8px 0}label{display:flex;flex-direction:column;gap:4px;font-size:.85rem}input[type=text]{padding:8px;border-radius:8px;border:1px solid var(--divider-color,#444);background:var(--card-background-color,transparent);color:var(--primary-text-color)}.row{flex-direction:row;align-items:center;gap:8px}</style>
+      <div class="ed">
+        <label>${esc(t.ed_title)}<input id="title" type="text" value="${esc(this._config.title ?? "Timers")}" /></label>
+        <label>${esc(t.ed_entities)}<input id="entities" type="text" value="${esc((this._config.entities || []).join(", "))}" placeholder="timer.kitchen, timer.oven" /></label>
+        <label class="row"><input id="ph" type="checkbox" ${this._config.show_phone_timers !== false ? "checked" : ""} />${esc(t.ed_show_phone_timers)}</label>
+        <label class="row"><input id="pr" type="checkbox" ${this._config.show_presets !== false ? "checked" : ""} />${esc(t.ed_show_presets)}</label>
+      </div>`;
+    this.shadowRoot.getElementById("title").addEventListener("change", (e) => { this._config = { ...this._config, title: e.target.value }; this._emit(); });
+    this.shadowRoot.getElementById("entities").addEventListener("change", (e) => { this._config = { ...this._config, entities: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) }; this._emit(); });
+    this.shadowRoot.getElementById("ph").addEventListener("change", (e) => { this._config = { ...this._config, show_phone_timers: e.target.checked }; this._emit(); });
+    this.shadowRoot.getElementById("pr").addEventListener("change", (e) => { this._config = { ...this._config, show_presets: e.target.checked }; this._emit(); });
+  }
+}
+
+// ============================================================================
+// 3. CUSTOM:HASSCLOCK-WORLDCLOCK-CARD (Native HA worldclock + Synced Cities)
+// ============================================================================
+
+class HassClockWorldClockCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+    this._hass = null;
+    this._ticker = null;
+    this._adding = false;
+    this._localCities = [];
+    this._lastSig = "";
+  }
+  static getConfigElement() { return document.createElement("hassclock-worldclock-card-editor"); }
+  static getStubConfig() { return { title: "World Clock", cities: ["Europe/London", "America/New_York", "Asia/Tokyo"], entry_entity: "" }; }
+  setConfig(c) {
+    this._config = {
+      title: c.title !== undefined ? c.title : "World Clock",
+      cities: Array.isArray(c.cities) ? c.cities : [],
+      entry_entity: c.entry_entity || "",
+    };
+    this._lastSig = "";
+    this._render();
+  }
+  connectedCallback() { this._ticker = setInterval(() => this._tickTimes(), 1000); }
+  disconnectedCallback() { if (this._ticker) { clearInterval(this._ticker); this._ticker = null; } }
+  set hass(hass) {
+    this._hass = hass;
+    const sig = this._sig();
+    if (sig !== this._lastSig) { this._lastSig = sig; this._render(); }
+  }
+  getCardSize() { return 3; }
+
+  _getPrimaryStatus() {
+    if (!this._hass) return null;
+    if (this._config.entry_entity && this._hass.states[this._config.entry_entity]) return this._hass.states[this._config.entry_entity];
+    return getHassClockStatusEntities(this._hass)[0] || null;
+  }
+  _collectCities() {
+    const map = new Map();
+    // 1. Native HA worldclock sensors (attributes.time_zone)
+    if (this._hass?.states) {
+      Object.values(this._hass.states).forEach((s) => {
+        if (s.entity_id.startsWith("sensor.") && typeof s.attributes?.time_zone === "string") {
+          const z = s.attributes.time_zone;
+          if (!map.has(z)) map.set(z, { zone_id: z, city: s.attributes.friendly_name || z.split("/").pop().replace(/_/g, " "), source: "ha", removable: false });
+        }
+      });
+    }
+    // 2. Synced cities from HassClock coordinator(s)
+    const primary = this._getPrimaryStatus();
+    if (primary) {
+      (primary.attributes?.world_clocks || []).forEach((c) => {
+        if (c.zone_id && !map.has(c.zone_id)) map.set(c.zone_id, { zone_id: c.zone_id, city: c.city || c.zone_id.split("/").pop().replace(/_/g, " "), source: "sync", entry_id: primary.attributes.entry_id, removable: true });
+      });
+    }
+    // 3. Configured card cities + local additions
+    [...(this._config.cities || []), ...this._localCities].forEach((z) => {
+      if (z && !map.has(z)) map.set(z, { zone_id: z, city: z.split("/").pop().replace(/_/g, " "), source: "card", removable: this._localCities.includes(z) });
+    });
+    return Array.from(map.values());
+  }
+  _sig() {
+    const p = this._getPrimaryStatus();
+    return (this._hass?.language || "en") + "|" + JSON.stringify(p?.attributes?.world_clocks || []) + "|" + JSON.stringify(this._config.cities) + "|" + JSON.stringify(this._localCities) + "|" + this._adding;
+  }
+  _formatZone(zoneId) {
+    const now = new Date();
+    try {
+      const timeStr = new Intl.DateTimeFormat("en-GB", { timeZone: zoneId, hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
+      const hourNum = Number(timeStr.split(":")[0]);
+      const localParts = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now);
+      const targetParts = new Intl.DateTimeFormat("en-CA", { timeZone: zoneId, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now);
+      const toMin = (pts) => {
+        const g = (tp) => Number(pts.find((x) => x.type === tp)?.value || 0);
+        return Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) / 60000;
+      };
+      const diffMin = Math.round(toMin(targetParts) - toMin(localParts));
+      const diffH = diffMin / 60;
+      const t = getDict(this._hass);
+      const offset = diffMin === 0 ? t.same_time : `${diffH > 0 ? "+" : ""}${Number.isInteger(diffH) ? diffH : diffH.toFixed(1)}h`;
+      const isNight = hourNum < 6 || hourNum >= 21;
+      return { timeStr, offset, isNight };
+    } catch {
+      return { timeStr: "--:--", offset: "", isNight: false };
+    }
+  }
+  _tickTimes() {
+    if (!this.shadowRoot) return;
+    this.shadowRoot.querySelectorAll("[data-zone]").forEach((el) => {
+      const info = this._formatZone(el.dataset.zone);
+      el.textContent = info.timeStr;
+    });
+  }
+
+  _render() {
+    if (!this.shadowRoot) return;
+    const t = getDict(this._hass);
+    const title = esc(this._config.title || "");
+    const cities = this._collectCities();
+    const primary = this._getPrimaryStatus();
+
+    const rows = cities.map((c) => {
+      const info = this._formatZone(c.zone_id);
+      return `
+        <div class="wc-row">
+          <div class="wc-left">
+            <div class="wc-city">${esc(c.city)} ${info.isNight ? `<span class="night-ico">${SVG.moon}</span>` : `<span class="sun-ico">${SVG.sun}</span>`}</div>
+            <div class="wc-sub">${esc(info.offset)} · ${esc(c.zone_id)}</div>
+          </div>
+          <div class="wc-right">
+            <span class="wc-time" data-zone="${esc(c.zone_id)}">${esc(info.timeStr)}</span>
+            ${c.removable ? `<button class="icon-btn icon-danger" data-wc="rm" data-zone="${esc(c.zone_id)}" data-entry="${esc(c.entry_id || "")}">${SVG.trash}</button>` : ""}
+          </div>
+        </div>`;
+    }).join("");
+
+    const addPanel = this._adding
+      ? `<div class="wc-add"><select id="wc_pick">${POPULAR_CITIES.map(([z, n]) => `<option value="${esc(z)}">${esc(n)} (${esc(z)})</option>`).join("")}</select><button class="btn btn-primary" data-wc="confirm_add">${esc(t.add)}</button><button class="btn" data-wc="cancel_add">${esc(t.cancel)}</button></div>`
+      : `<div class="wc-footer"><button class="btn-link" data-wc="open_add">+ ${esc(t.add_city)}</button></div>`;
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_CSS}
+        ha-card { padding: 16px; }
+        .card-header { font-size: 1.15rem; margin-bottom: 12px; }
+        .wc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; border: 1px solid var(--divider-color, rgba(255,255,255,0.12)); background: var(--secondary-background-color, rgba(128,128,128,0.06)); }
+        .wc-city { font-weight: 600; font-size: 0.96rem; display: flex; align-items: center; gap: 6px; }
+        .wc-sub { font-size: 0.76rem; color: var(--secondary-text-color); }
+        .wc-right { display: flex; align-items: center; gap: 8px; }
+        .wc-time { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+        .sun-ico { color: #ffa726; } .night-ico { color: #b39ddb; }
+        .wc-footer { margin-top: 4px; }
+        .wc-add { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+        .wc-add select { flex: 1; min-width: 150px; }
+      </style>
+      <ha-card>
+        ${title ? `<div class="card-header">${SVG.globe}<span>${title}</span></div>` : ""}
+        ${rows || `<div class="empty-row">${esc(t.no_cities)}</div>`}
+        ${addPanel}
+      </ha-card>`;
+
+    this.shadowRoot.querySelectorAll("button[data-wc]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        const b = ev.currentTarget;
+        const act = b.dataset.wc;
+        if (act === "open_add") { this._adding = true; this._render(); }
+        else if (act === "cancel_add") { this._adding = false; this._render(); }
+        else if (act === "confirm_add") {
+          const z = this.shadowRoot.getElementById("wc_pick")?.value;
+          const city = POPULAR_CITIES.find((x) => x[0] === z)?.[1] || z?.split("/").pop();
+          this._adding = false;
+          if (primary && this._hass) {
+            this._hass.callService("hassclock", "world_clock_action", { entry_id: primary.attributes.entry_id, action: "add", zone_id: z, city });
+          } else if (z && !this._localCities.includes(z)) {
+            this._localCities.push(z);
+          }
+          this._render();
+        } else if (act === "rm") {
+          const z = b.dataset.zone;
+          if (b.dataset.entry && this._hass) {
+            this._hass.callService("hassclock", "world_clock_action", { entry_id: b.dataset.entry, action: "remove", zone_id: z });
+          } else {
+            this._localCities = this._localCities.filter((x) => x !== z);
+            this._render();
+          }
+        }
+      });
+    });
+  }
+}
+
+class HassClockWorldClockCardEditor extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }); this._config = {}; this._hass = null; }
+  setConfig(c) { this._config = { ...c }; this._render(); }
+  set hass(h) { this._hass = h; this._render(); }
+  _emit() { this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true })); }
+  _render() {
+    if (!this.shadowRoot) return;
+    const t = getDict(this._hass);
+    this.shadowRoot.innerHTML = `
+      <style>.ed{display:flex;flex-direction:column;gap:10px;padding:8px 0}label{display:flex;flex-direction:column;gap:4px;font-size:.85rem}input[type=text]{padding:8px;border-radius:8px;border:1px solid var(--divider-color,#444);background:var(--card-background-color,transparent);color:var(--primary-text-color)}</style>
+      <div class="ed">
+        <label>${esc(t.ed_title)}<input id="title" type="text" value="${esc(this._config.title ?? "World Clock")}" /></label>
+        <label>${esc(t.ed_cities)}<input id="cities" type="text" value="${esc((this._config.cities || []).join(", "))}" placeholder="Europe/London, America/New_York" /></label>
+        <label>${esc(t.ed_entry)}<input id="entry" type="text" value="${esc(this._config.entry_entity || "")}" placeholder="sensor.hassclock_phone_status" /></label>
+      </div>`;
+    this.shadowRoot.getElementById("title").addEventListener("change", (e) => { this._config = { ...this._config, title: e.target.value }; this._emit(); });
+    this.shadowRoot.getElementById("cities").addEventListener("change", (e) => { this._config = { ...this._config, cities: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) }; this._emit(); });
+    this.shadowRoot.getElementById("entry").addEventListener("change", (e) => { this._config = { ...this._config, entry_entity: e.target.value.trim() }; this._emit(); });
+  }
+}
+
+// ============================================================================
+// 4. CUSTOM:HASSCLOCK-STOPWATCH-CARD (Standalone + Synced Stopwatch & Laps)
+// ============================================================================
+
+class HassClockStopwatchCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+    this._hass = null;
+    this._local = { running: false, elapsed_ms: 0, started_at_ms: 0, laps: [] };
+    this._raf = null;
+    this._lastSig = "";
+  }
+  static getConfigElement() { return document.createElement("hassclock-stopwatch-card-editor"); }
+  static getStubConfig() { return { title: "Stopwatch", entry_entity: "" }; }
+  setConfig(c) {
+    this._config = { title: c.title !== undefined ? c.title : "Stopwatch", entry_entity: c.entry_entity || "" };
+    this._lastSig = "";
+    this._render();
+  }
+  disconnectedCallback() { if (this._raf) { cancelAnimationFrame(this._raf); this._raf = null; } }
+  set hass(hass) {
+    this._hass = hass;
+    const sig = this._sig();
+    if (sig !== this._lastSig) { this._lastSig = sig; this._render(); }
+  }
+  getCardSize() { return 3; }
+
+  _getStatusEntity() {
+    if (!this._hass) return null;
+    if (this._config.entry_entity && this._hass.states[this._config.entry_entity]) return this._hass.states[this._config.entry_entity];
+    return getHassClockStatusEntities(this._hass)[0] || null;
+  }
+  _state() {
+    const ent = this._getStatusEntity();
+    return ent?.attributes?.stopwatch ? ent.attributes.stopwatch : this._local;
+  }
+  _sig() {
+    const sw = this._state();
+    return (this._hass?.language || "en") + "|" + JSON.stringify(sw);
+  }
+  _currentMs(sw) {
+    const el = Number(sw.elapsed_ms || 0);
+    if (sw.running && Number(sw.started_at_ms || 0) > 0) return el + Math.max(0, Date.now() - Number(sw.started_at_ms));
+    return el;
+  }
+  _startLoop() {
+    if (this._raf) cancelAnimationFrame(this._raf);
+    const tick = () => {
+      const sw = this._state();
+      const disp = this.shadowRoot?.getElementById("sw_disp");
+      if (disp) disp.textContent = fmtStopwatch(this._currentMs(sw));
+      if (sw.running) this._raf = requestAnimationFrame(tick);
+      else this._raf = null;
+    };
+    this._raf = requestAnimationFrame(tick);
+  }
+  _dispatch(action) {
+    const ent = this._getStatusEntity();
+    if (ent && this._hass) {
+      this._hass.callService("hassclock", "stopwatch_action", { entry_id: ent.attributes.entry_id, action });
+      return;
+    }
+    const now = Date.now(), cur = this._currentMs(this._local);
+    if (action === "start" && !this._local.running) { this._local.running = true; this._local.started_at_ms = now; }
+    else if (action === "pause" && this._local.running) { this._local.running = false; this._local.elapsed_ms = cur; this._local.started_at_ms = 0; }
+    else if (action === "lap" && (this._local.running || cur > 0)) { this._local.laps = [...this._local.laps, cur]; }
+    else if (action === "reset") { this._local = { running: false, elapsed_ms: 0, started_at_ms: 0, laps: [] }; }
+    this._render();
+  }
+
+  _render() {
+    if (!this.shadowRoot) return;
+    const t = getDict(this._hass);
+    const title = esc(this._config.title || "");
+    const sw = this._state();
+    const laps = Array.isArray(sw.laps) ? sw.laps : [];
+    const cur = this._currentMs(sw);
+
+    const lapRows = laps.length > 0
+      ? `<div class="lap-table"><div class="lap-hdr"><span>${esc(t.lap_col)}</span><span>${esc(t.split_col)}</span><span>${esc(t.total_col)}</span></div>${
+          laps.map((tot, idx) => ({ num: idx + 1, split: idx === 0 ? tot : Math.max(0, tot - laps[idx - 1]), tot })).reverse()
+            .map((r) => `<div class="lap-row"><span>#${r.num}</span><span>+${esc(fmtStopwatch(r.split))}</span><span>${esc(fmtStopwatch(r.tot))}</span></div>`).join("")
+        }</div>`
+      : "";
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_CSS}
+        ha-card { padding: 16px; }
+        .card-header { font-size: 1.15rem; margin-bottom: 12px; }
+        .sw-box { text-align: center; padding: 14px 10px; border-radius: 12px; border: 1px solid var(--divider-color, rgba(255,255,255,0.12)); background: var(--secondary-background-color, rgba(128,128,128,0.06)); }
+        .sw-disp { font-size: 2.3rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin-bottom: 14px; }
+        .sw-btns { display: flex; justify-content: center; gap: 8px; }
+        .lap-table { margin-top: 12px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.1)); padding-top: 8px; max-height: 150px; overflow-y: auto; }
+        .lap-hdr, .lap-row { display: grid; grid-template-columns: 1fr 1fr 1fr; font-size: 0.8rem; padding: 4px 6px; font-variant-numeric: tabular-nums; }
+        .lap-hdr { color: var(--secondary-text-color); font-weight: 600; }
+      </style>
+      <ha-card>
+        ${title ? `<div class="card-header">${SVG.stopwatch}<span>${title}</span></div>` : ""}
+        <div class="sw-box">
+          <div class="sw-disp" id="sw_disp">${esc(fmtStopwatch(cur))}</div>
+          <div class="sw-btns">
+            <button class="btn ${sw.running ? "btn-danger" : "btn-primary"}" data-sw="${sw.running ? "pause" : "start"}">${esc(sw.running ? t.pause : t.start)}</button>
+            <button class="btn" data-sw="lap" ${!sw.running && cur === 0 ? "disabled" : ""}>${esc(t.lap)}</button>
+            <button class="btn" data-sw="reset" ${cur === 0 && laps.length === 0 ? "disabled" : ""}>${esc(t.reset)}</button>
+          </div>
+          ${lapRows}
+        </div>
+      </ha-card>`;
+
+    this.shadowRoot.querySelectorAll("button[data-sw]").forEach((b) => {
+      b.addEventListener("click", (e) => this._dispatch(e.currentTarget.dataset.sw));
+    });
+    if (sw.running) this._startLoop();
+  }
+}
+
+class HassClockStopwatchCardEditor extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }); this._config = {}; this._hass = null; }
+  setConfig(c) { this._config = { ...c }; this._render(); }
+  set hass(h) { this._hass = h; this._render(); }
+  _emit() { this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true })); }
+  _render() {
+    if (!this.shadowRoot) return;
+    const t = getDict(this._hass);
+    this.shadowRoot.innerHTML = `
+      <style>.ed{display:flex;flex-direction:column;gap:10px;padding:8px 0}label{display:flex;flex-direction:column;gap:4px;font-size:.85rem}input[type=text]{padding:8px;border-radius:8px;border:1px solid var(--divider-color,#444);background:var(--card-background-color,transparent);color:var(--primary-text-color)}</style>
+      <div class="ed">
+        <label>${esc(t.ed_title)}<input id="title" type="text" value="${esc(this._config.title ?? "Stopwatch")}" /></label>
+        <label>${esc(t.ed_entry)}<input id="entry" type="text" value="${esc(this._config.entry_entity || "")}" placeholder="sensor.hassclock_phone_status" /></label>
+      </div>`;
+    this.shadowRoot.getElementById("title").addEventListener("change", (e) => { this._config = { ...this._config, title: e.target.value }; this._emit(); });
+    this.shadowRoot.getElementById("entry").addEventListener("change", (e) => { this._config = { ...this._config, entry_entity: e.target.value.trim() }; this._emit(); });
+  }
+}
+
+// ============================================================================
+// REGISTER ALL 4 CUSTOM CARDS & EDITORS
+// ============================================================================
+
+const CARD_DEFS = [
+  ["hassclock-card", HassClockCard, "hassclock-card-editor", HassClockCardEditor, "HassClock Alarms", "Manage HassClock Android & standalone HA alarms with full speaker, light, and button settings."],
+  ["hassclock-timers-card", HassClockTimersCard, "hassclock-timers-card-editor", HassClockTimersCardEditor, "HassClock Timers", "Control native Home Assistant timer.* entities alongside synced HassClock phone timers."],
+  ["hassclock-worldclock-card", HassClockWorldClockCard, "hassclock-worldclock-card-editor", HassClockWorldClockCardEditor, "HassClock World Clock", "Display native HA worldclock sensors, synced phone cities, and custom timezones."],
+  ["hassclock-stopwatch-card", HassClockStopwatchCard, "hassclock-stopwatch-card-editor", HassClockStopwatchCardEditor, "HassClock Stopwatch", "Interactive stopwatch with laps — works standalone or synced with HassClock Android."],
+];
+
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "hassclock-card")) {
-  window.customCards.push({
-    type: "hassclock-card",
-    name: "HassClock",
-    description: "Manage HassClock Android & standalone Home Assistant alarms right from your dashboard.",
-    preview: true,
-  });
+for (const [tag, cls, edTag, edCls, name, description] of CARD_DEFS) {
+  if (!customElements.get(tag)) customElements.define(tag, cls);
+  if (!customElements.get(edTag)) customElements.define(edTag, edCls);
+  if (!window.customCards.some((c) => c.type === tag)) {
+    window.customCards.push({ type: tag, name, description, preview: true });
+  }
 }
