@@ -2,6 +2,17 @@
 
 All notable changes to **HassClock for Home Assistant** (`LeeRuMax/hass-clock-integration`) are documented here.
 
+## [0.3.2] - 2026-12-07
+### Added
+- **Built-in Visual Media Browser in `custom:hassclock-card`:** Replaced the raw `Media / Playlist URI` text box with a friendly **Sound / Music** row and inline visual Media Browser (localized in all 5 languages EN/NL/DE/FR/ES):
+  - **Speaker library tab** (`media_player/browse_media`): browse **Music Assistant** playlists, radio stations, albums, tracks, or any **Spotify / Sonos / Plex / Jellyfin** speaker library right inside the card.
+  - **HA Media & Radio tab** (`media_source/browse_media`): works for **every Home Assistant user with zero Music Assistant required** — browse local audio files in HA's `/media` folder (`media-source://media_source/...`) and **Radio Browser** stations directly! Automatically activates when a plain speaker (Google Cast, Nest, ESPHome, VLC, DLNA) has no built-in library.
+  - **Phone tone tab** & **Custom URL tab** (power-user fallback).
+  - Stores human-readable `sound_title` alongside `sound_uri` and `sound_media_type` for both Companion phones and Standalone HA alarms.
+
+### Fixed
+- **Local HA `/media` playback on all speakers:** Standalone HA alarms now route `media-source://...` URIs through native `media_player.play_media` with `media_content_type: "music"` (even on Music Assistant speakers or standard Cast/Sonos/ESPHome speakers), ensuring local `/media/*.mp3` alarm files play reliably everywhere.
+
 ## [0.3.1] - 2026-12-07
 ### Added
 - **Delete phone timers directly from `custom:hassclock-timers-card`:** Trash button on synced HassClock phone timers calling `hassclock.timer_action` (`action: delete`) and syncing removal back to HassClock Android (`v0.7.1+`).

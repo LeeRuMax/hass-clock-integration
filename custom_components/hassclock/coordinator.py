@@ -28,6 +28,7 @@ from .const import (
     CONF_MAIN_SCRIPT,
     CONF_MAX_SNOOZES,
     CONF_MEDIA_PLAYER,
+    CONF_MEDIA_TITLE,
     CONF_MEDIA_TYPE,
     CONF_MEDIA_URI,
     CONF_MODE,
@@ -838,7 +839,8 @@ class HassClockCoordinator:
             "days": (CONF_DAYS, lambda v: [int(d) for d in v if 1 <= int(d) <= 7]),
             "speaker_entity_id": (CONF_MEDIA_PLAYER, lambda v: str(v or "")),
             "sound_uri": (CONF_MEDIA_URI, lambda v: str(v or "")),
-            "sound_media_type": (CONF_MEDIA_TYPE, lambda v: str(v or "playlist")),
+            "sound_title": (CONF_MEDIA_TITLE, lambda v: str(v or "")),
+            "sound_media_type": (CONF_MEDIA_TYPE, lambda v: str(v or "music")),
             "volume": (CONF_TARGET_VOLUME, lambda v: round(max(5, min(100, int(v))) / 100.0, 2)),
             "volume_ramp_seconds": (CONF_VOLUME_RAMP_SECONDS, lambda v: max(0, min(120, int(v)))),
             "wake_up_lights": (CONF_LIGHTS, lambda v: [str(x) for x in v if str(x).strip()]),
@@ -1090,7 +1092,7 @@ class HassClockCoordinator:
 
         player = str(self._cfg(CONF_MEDIA_PLAYER, "") or "").strip()
         media_uri = str(self._cfg(CONF_MEDIA_URI, "") or "").strip()
-        media_type = str(self._cfg(CONF_MEDIA_TYPE, "playlist") or "playlist").strip()
+        media_type = str(self._cfg(CONF_MEDIA_TYPE, "") or "").strip()
         target_vol = float(self._cfg(CONF_TARGET_VOLUME, 0.45) or 0.45)
         ramp_sec = int(self._cfg(CONF_VOLUME_RAMP_SECONDS, 20) or 0)
 
@@ -1101,14 +1103,19 @@ class HassClockCoordinator:
             )
             pst = self.hass.states.get(player)
             is_ma = bool(pst and pst.attributes.get("mass_player_type"))
-            if is_ma:
+            is_media_source = media_uri.startswith("media-source://")
+            is_audio_file = any(media_uri.lower().endswith(ext) for ext in (".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac"))
+            eff_type = media_type
+            if not eff_type or (eff_type == "playlist" and (is_media_source or is_audio_file)):
+                eff_type = "music" if (is_media_source or is_audio_file or media_uri.startswith(("http://", "https://"))) else "playlist"
+            if is_ma and not is_media_source:
                 await self.hass.services.async_call(
                     "music_assistant",
                     "play_media",
                     {
                         "entity_id": player,
                         "media_id": media_uri,
-                        "media_type": media_type,
+                        "media_type": eff_type,
                         "enqueue": "replace",
                     },
                 )
@@ -1119,7 +1126,7 @@ class HassClockCoordinator:
                     {
                         "entity_id": player,
                         "media_content_id": media_uri,
-                        "media_content_type": media_type,
+                        "media_content_type": eff_type,
                     },
                 )
             if ramp_sec > 0:

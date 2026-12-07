@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "hassclock"
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 
 # Modes: both work completely standalone AND complement each other bidirectionally
 MODE_COMPANION = "companion"    # Syncs bidirectionally with HassClock Android app via webhook
@@ -22,6 +22,7 @@ CONF_LIGHTS = "lights"
 CONF_PRE_ALARM_MINUTES = "pre_alarm_minutes"
 CONF_MEDIA_PLAYER = "media_player"
 CONF_MEDIA_URI = "media_uri"
+CONF_MEDIA_TITLE = "media_title"
 CONF_MEDIA_TYPE = "media_type"
 CONF_TARGET_VOLUME = "target_volume"
 CONF_VOLUME_RAMP_SECONDS = "volume_ramp_seconds"

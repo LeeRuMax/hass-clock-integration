@@ -108,8 +108,20 @@ set_alarm:
         number:
           min: 5
           max: 100
+    sound_source:
+      name: Sound source (system_alarm / music_assistant / spotify)
+      selector:
+        text:
     sound_uri:
-      name: Media / playlist URI
+      name: Media / playlist URI (or HA media-source:// URI)
+      selector:
+        text:
+    sound_title:
+      name: Media / sound display title
+      selector:
+        text:
+    sound_media_type:
+      name: Media content type (music / playlist / track / radio)
       selector:
         text:
     wake_up_light:

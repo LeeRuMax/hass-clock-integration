@@ -88,10 +88,10 @@ Requires **[HassClock Android `v0.5.5+` (recommended `v0.6.0+`)](https://github.
 Create as many independent smart alarms as you like (e.g. *Guest Room*, *Kids Room*, *Bedroom*):
 
 1. Go to **Settings → Devices & Services → Add Integration → HassClock → Standalone Home Assistant Alarm**.
-2. Configure the alarm time, repeat days, wake-up lights, sunrise duration, speaker (`media_player`), media URI (Music Assistant, Spotify, RadioBrowser, or local audio), target volume, and optional `person.*` / `binary_sensor.workday_sensor` gates.
+2. Configure the alarm time, repeat days, wake-up lights, sunrise duration, speaker (`media_player`), alarm sound (pick visually in the card from **Music Assistant**, **Spotify**, **Radio Browser**, or **local `/media` audio files** — **no Music Assistant required!**), target volume, and optional `person.*` / `binary_sensor.workday_sensor` gates.
 3. Click **Configure** on the entry at any time to fine-tune:
    - **Phase 1 — Pre-alarm Sunrise:** Smooth 5-stop deep-red → warm-amber RGB ramp (or 2200 K → 4000 K Kelvin ramp on color-temp lights) + optional `pre_script`.
-   - **Phase 2 — Main Alarm:** Soft volume fade-in on any `media_player` (automatically uses `music_assistant.play_media` when a Music Assistant player is detected!), optional `main_script`, and optional delayed voice briefing via **`tts.speak`** or **`assist_satellite.announce`**.
+   - **Phase 2 — Main Alarm:** Soft volume fade-in on **any** HA `media_player` (Google Cast, Sonos, ESPHome, Apple TV, VLC, DLNA — **Music Assistant is completely optional**, and automatically used when available, while local HA `/media` files play natively via `media_player.play_media`), optional `main_script`, and optional delayed voice briefing via **`tts.speak`** or **`assist_satellite.announce`**.
    - **Phase 3 — Anti-Oversleep Escalation:** After *N* minutes of ringing without dismissal, pushes lights to 100% brightness and boosts speaker volume.
    - **Smart Condition Gates:** Skip automatically when the linked person is away, on non-workdays, or whenever a custom condition entity matches a state (e.g. `input_select.house_mode = Holiday,Away`).
    - **Frost Early-Wake Offset:** Link any outdoor temperature sensor; if temperature is at or below your threshold (e.g. `0 °C`), the alarm automatically wakes you *N* minutes earlier (e.g. 15 minutes for scraping the windshield).
@@ -105,7 +105,7 @@ Create as many independent smart alarms as you like (e.g. *Guest Room*, *Kids Ro
 
 | Card | Type | Built on HA Native + HassClock |
 | --- | --- | --- |
-| **HassClock Alarms** | `custom:hassclock-card` | Full alarm list, mobile-safe inline time stepper, **expandable full settings editor** (speaker, volume, media URI, wake-up lights, sunrise duration, repeat days, snooze, skip condition, ring/dismiss actions), **device physical-button settings**, ringing Snooze/Dismiss banner, and + Add / Test alarm. |
+| **HassClock Alarms** | `custom:hassclock-card` | Full alarm list, mobile-safe inline time stepper, **expandable full settings editor** (speaker, volume, **visual Media Browser** for Music Assistant / Spotify / local HA `/media` files / Radio Browser / Phone ringtone, wake-up lights, sunrise duration, repeat days, snooze, skip condition, ring/dismiss actions), **device physical-button settings**, ringing Snooze/Dismiss banner, and + Add / Test alarm. |
 | **HassClock Timers** | `custom:hassclock-timers-card` | Controls **all native Home Assistant `timer.*` entities** directly (`start`, `pause`, `+1m`, `cancel`, quick presets) **and** shows synced HassClock phone timers side by side. |
 | **HassClock World Clock** | `custom:hassclock-worldclock-card` | Auto-discovers **native HA `worldclock` sensors**, synced cities from HassClock Android, and custom IANA timezones, with live day/night icon, offset, and `+ Add city` sync. |
 | **HassClock Stopwatch** | `custom:hassclock-stopwatch-card` | Smooth centisecond stopwatch with lap/split table — works 100% standalone or synced with HassClock Android. |

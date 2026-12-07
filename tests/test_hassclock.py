@@ -401,12 +401,79 @@ def test_voice_intents_all_five_languages() -> None:
     asyncio.run(_run())
 
 
+def test_standalone_local_media_source_and_non_ma_speaker() -> None:
+    """Verify HA /media files work with standard media_player.play_media (no Music Assistant needed)."""
+    async def _run() -> None:
+        hass = _FakeHass()
+        # Standard non-MA speaker (Google Cast / Sonos / ESPHome / VLC)
+        hass.states.set("media_player.living_cast", "idle", {"friendly_name": "Living Room Cast"})
+        # Also verify MA speaker uses native media_player.play_media for media-source://
+        hass.states.set("media_player.bedroom_ma", "idle", {"mass_player_type": "player"})
+
+        entry = ConfigEntry(
+            entry_id="std_local",
+            title="Local Audio",
+            data={
+                CONF_MODE: MODE_STANDALONE,
+                CONF_NAME: "Local Audio",
+                CONF_ALARM_TIME: "07:00",
+                CONF_DAYS: [1, 2, 3, 4, 5, 6, 7],
+                CONF_MEDIA_PLAYER: "media_player.living_cast",
+                CONF_MEDIA_URI: "media-source://media_source/local/birds.mp3",
+                CONF_VOLUME_RAMP_SECONDS: 0,
+            },
+        )
+        coord = HassClockCoordinator(hass, entry)
+        await coord.async_load()
+        await coord._async_start_main_alarm()
+        play_calls = [(d, s, data) for d, s, data in hass.services.calls if s == "play_media"]
+        assert play_calls == [
+            (
+                "media_player",
+                "play_media",
+                {
+                    "entity_id": "media_player.living_cast",
+                    "media_content_id": "media-source://media_source/local/birds.mp3",
+                    "media_content_type": "music",
+                },
+            )
+        ]
+
+        # Now update via card service to MA speaker + local media-source + title
+        hass.services.calls.clear()
+        await coord.async_update_standalone_alarm(
+            {
+                "speaker_entity_id": "media_player.bedroom_ma",
+                "sound_uri": "media-source://media_source/local/chimes.mp3",
+                "sound_title": "Morning Chimes",
+                "sound_media_type": "playlist",  # even if stale default, media-source:// must force music + media_player.play_media
+            }
+        )
+        assert coord._cfg("media_title") == "Morning Chimes"
+        await coord._async_start_main_alarm()
+        play_calls2 = [(d, s, data) for d, s, data in hass.services.calls if s == "play_media"]
+        assert play_calls2 == [
+            (
+                "media_player",
+                "play_media",
+                {
+                    "entity_id": "media_player.bedroom_ma",
+                    "media_content_id": "media-source://media_source/local/chimes.mp3",
+                    "media_content_type": "music",
+                },
+            )
+        ]
+        await coord.async_unload()
+
+    asyncio.run(_run())
+
+
 def test_manifest_and_all_five_translations_valid_and_complete() -> None:
     base = Path(__file__).resolve().parent.parent
     strings = json.loads((base / "custom_components/hassclock/strings.json").read_text(encoding="utf-8"))
     manifest = json.loads((base / "custom_components/hassclock/manifest.json").read_text(encoding="utf-8"))
     assert manifest["domain"] == "hassclock"
-    assert manifest["version"] == "0.3.1"
+    assert manifest["version"] == "0.3.2"
     assert "hass-clock-integration" in manifest["documentation"]
 
     def _keys(d: dict[str, Any], prefix: str = "") -> set[str]:

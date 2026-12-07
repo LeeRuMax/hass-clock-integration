@@ -1,9 +1,9 @@
 /**
- * HassClock Custom Lovelace Card Suite — v0.3.0
+ * HassClock Custom Lovelace Card Suite — v0.3.2
  * Auto-registered by the `hassclock` Home Assistant integration.
  *
  * Registers 4 dedicated, independent Lovelace cards (all in 5 languages: EN, NL, DE, FR, ES):
- *   1. custom:hassclock-card            — Alarms + Full Settings Editor (speaker, lights, buttons, actions)
+ *   1. custom:hassclock-card            — Alarms + Full Settings Editor (speaker, visual media browser, lights, buttons, actions)
  *   2. custom:hassclock-timers-card     — Timers (native HA timer.* entities + paired phone timers)
  *   3. custom:hassclock-worldclock-card — World Clock (native HA worldclock + paired phone cities + custom)
  *   4. custom:hassclock-stopwatch-card  — Stopwatch (standalone + synced laps)
@@ -27,7 +27,18 @@ const I18N = {
     no_devices: "No HassClock devices found yet. Add HassClock in Settings → Devices & Services.",
     // Full alarm settings labels
     lbl_label: "Label", lbl_days: "Repeat days", lbl_speaker: "Speaker", lbl_phone_speaker: "Phone (local speaker)",
-    lbl_volume: "Volume", lbl_sound_uri: "Media / Playlist URI", lbl_wakeup: "Wake-up sunrise light",
+    lbl_volume: "Volume", lbl_sound: "Sound / Music", lbl_sound_uri: "Media / Playlist URI",
+    btn_browse: "Browse…", btn_select: "Select", btn_apply: "Apply",
+    tab_speaker_lib: "Speaker library", tab_ha_media: "HA Media & Radio", tab_phone_tone: "Phone tone", tab_custom_url: "Custom URL",
+    lbl_phone_tone: "Phone alarm ringtone", lbl_no_sound: "None (lights / script only)",
+    lbl_loading: "Loading media…", lbl_empty_folder: "No playable audio items in this folder.",
+    lbl_back: "Back", lbl_filter_media: "Filter playlists, radio or files…",
+    lbl_local_media: "Local Media (/media)", lbl_radio_browser: "Radio Browser",
+    lbl_custom_name: "Display name (optional)", lbl_custom_url_ph: "https://… or spotify:playlist:…",
+    lbl_phone_tone_hint: "Uses your Android phone's built-in alarm ringtone or local phone audio file (configure custom ringtone in the HassClock Android app).",
+    lbl_speaker_no_browse: "This speaker has no built-in library — browse local HA /media files or Radio Browser instead (works without Music Assistant!).",
+    lbl_phone_media_hint: "Tip: HA /media files play on any HA speaker. On Phone speaker, local ringtones/audio are picked in the HassClock app (stream URLs also play on phone).",
+    lbl_wakeup: "Wake-up sunrise light",
     lbl_sunrise_min: "Sunrise (min)", lbl_lights: "Wake-up lights", lbl_snooze_min: "Snooze (min)",
     lbl_only_home: "Only ring when home", lbl_skip_entity: "Auto-skip entity", lbl_skip_state: "Skip state(s)",
     lbl_on_ring: "Action on ring", lbl_on_dismiss: "Action on dismiss", lbl_none: "None",
@@ -76,7 +87,18 @@ const I18N = {
     status_snoozed: "Gesluimerd", status_dismissed: "Uitgezet", status_skipped: "Overgeslagen",
     no_devices: "Nog geen HassClock-apparaten gevonden. Voeg HassClock toe via Instellingen → Apparaten en diensten.",
     lbl_label: "Naam", lbl_days: "Herhaaldagen", lbl_speaker: "Speaker", lbl_phone_speaker: "Telefoon (eigen speaker)",
-    lbl_volume: "Volume", lbl_sound_uri: "Media / Afspeellijst URI", lbl_wakeup: "Wake-up zonsopgang",
+    lbl_volume: "Volume", lbl_sound: "Geluid / Muziek", lbl_sound_uri: "Media / Afspeellijst URI",
+    btn_browse: "Bladeren…", btn_select: "Kies", btn_apply: "Toepassen",
+    tab_speaker_lib: "Speaker-bibliotheek", tab_ha_media: "HA Media & Radio", tab_phone_tone: "Telefoontoon", tab_custom_url: "Eigen URL",
+    lbl_phone_tone: "Telefoon-wekkertoon", lbl_no_sound: "Geen (alleen lampen / script)",
+    lbl_loading: "Media laden…", lbl_empty_folder: "Geen afspeelbare audio in deze map.",
+    lbl_back: "Terug", lbl_filter_media: "Filter afspeellijsten, radio of bestanden…",
+    lbl_local_media: "Lokale media (/media)", lbl_radio_browser: "Radio Browser",
+    lbl_custom_name: "Weergavenaam (optioneel)", lbl_custom_url_ph: "https://… of spotify:playlist:…",
+    lbl_phone_tone_hint: "Gebruikt de wekkertoon of een lokaal audiobestand op je telefoon (eigen beltoon kies je in de HassClock Android-app).",
+    lbl_speaker_no_browse: "Deze speaker heeft geen eigen bibliotheek — kies lokale HA /media-bestanden of Radio Browser (werkt zonder Music Assistant!).",
+    lbl_phone_media_hint: "Tip: HA /media-bestanden werken op elke HA-speaker. Op de telefoonspeaker kies je lokale geluiden in de HassClock-app (stream-URL's werken ook op telefoon).",
+    lbl_wakeup: "Wake-up zonsopgang",
     lbl_sunrise_min: "Zonsopgang (min)", lbl_lights: "Wake-up lampen", lbl_snooze_min: "Sluimer (min)",
     lbl_only_home: "Alleen thuis afgaan", lbl_skip_entity: "Auto-overslaan entiteit", lbl_skip_state: "Overslaan bij waarde",
     lbl_on_ring: "Actie bij afgaan", lbl_on_dismiss: "Actie bij uitzetten", lbl_none: "Geen",
@@ -120,7 +142,18 @@ const I18N = {
     status_snoozed: "Schlummert", status_dismissed: "Beendet", status_skipped: "Übersprungen",
     no_devices: "Noch keine HassClock-Geräte gefunden.",
     lbl_label: "Bezeichnung", lbl_days: "Tage", lbl_speaker: "Lautsprecher", lbl_phone_speaker: "Telefon (lokal)",
-    lbl_volume: "Lautstärke", lbl_sound_uri: "Medien / Playlist URI", lbl_wakeup: "Sonnenaufgangslicht",
+    lbl_volume: "Lautstärke", lbl_sound: "Ton / Musik", lbl_sound_uri: "Medien / Playlist URI",
+    btn_browse: "Durchsuchen…", btn_select: "Wählen", btn_apply: "Übernehmen",
+    tab_speaker_lib: "Lautsprecher", tab_ha_media: "HA Medien & Radio", tab_phone_tone: "Telefonton", tab_custom_url: "Eigene URL",
+    lbl_phone_tone: "Telefon-Weckton", lbl_no_sound: "Keiner (nur Licht / Skript)",
+    lbl_loading: "Medien werden geladen…", lbl_empty_folder: "Keine Audiodateien in diesem Ordner.",
+    lbl_back: "Zurück", lbl_filter_media: "Playlists, Radio oder Dateien filtern…",
+    lbl_local_media: "Lokale Medien (/media)", lbl_radio_browser: "Radio Browser",
+    lbl_custom_name: "Anzeigename (optional)", lbl_custom_url_ph: "https://… oder spotify:playlist:…",
+    lbl_phone_tone_hint: "Verwendet den Weckton oder lokale Audiodateien deines Smartphones (eigene Töne wählst du in der HassClock-App).",
+    lbl_speaker_no_browse: "Dieser Lautsprecher hat keine eigene Bibliothek — wähle lokale HA /media-Dateien oder Radio Browser (funktioniert ohne Music Assistant!).",
+    lbl_phone_media_hint: "Tipp: HA /media-Dateien spielen auf jedem HA-Lautsprecher. Auf dem Smartphone wählst du lokale Töne in der HassClock-App.",
+    lbl_wakeup: "Sonnenaufgangslicht",
     lbl_sunrise_min: "Sonnenaufgang (Min)", lbl_lights: "Aufwachlichter", lbl_snooze_min: "Schlummern (Min)",
     lbl_only_home: "Nur zu Hause klingeln", lbl_skip_entity: "Überspringen-Entität", lbl_skip_state: "Zustand",
     lbl_on_ring: "Aktion beim Klingeln", lbl_on_dismiss: "Aktion beim Stoppen", lbl_none: "Keine",
@@ -157,7 +190,18 @@ const I18N = {
     status_snoozed: "Reporté", status_dismissed: "Arrêté", status_skipped: "Ignoré",
     no_devices: "Aucun appareil HassClock trouvé.",
     lbl_label: "Libellé", lbl_days: "Jours", lbl_speaker: "Enceinte", lbl_phone_speaker: "Téléphone (local)",
-    lbl_volume: "Volume", lbl_sound_uri: "URI média / playlist", lbl_wakeup: "Simulateur d'aube",
+    lbl_volume: "Volume", lbl_sound: "Son / Musique", lbl_sound_uri: "URI média / playlist",
+    btn_browse: "Parcourir…", btn_select: "Choisir", btn_apply: "Appliquer",
+    tab_speaker_lib: "Bibliothèque", tab_ha_media: "Médias HA & Radio", tab_phone_tone: "Sonnerie", tab_custom_url: "URL perso",
+    lbl_phone_tone: "Sonnerie du téléphone", lbl_no_sound: "Aucun (lumières / script seul)",
+    lbl_loading: "Chargement…", lbl_empty_folder: "Aucun média audio dans ce dossier.",
+    lbl_back: "Retour", lbl_filter_media: "Filtrer playlists, radio ou fichiers…",
+    lbl_local_media: "Médias locaux (/media)", lbl_radio_browser: "Radio Browser",
+    lbl_custom_name: "Nom affiché (optionnel)", lbl_custom_url_ph: "https://… ou spotify:playlist:…",
+    lbl_phone_tone_hint: "Utilise la sonnerie ou un fichier audio local de votre téléphone (configurable dans l'app Android HassClock).",
+    lbl_speaker_no_browse: "Cette enceinte n'a pas de bibliothèque intégrée — choisissez vos fichiers locaux /media ou Radio Browser (sans Music Assistant !).",
+    lbl_phone_media_hint: "Astuce : les fichiers /media fonctionnent sur toute enceinte HA. Sur téléphone, choisissez un son local dans l'app HassClock.",
+    lbl_wakeup: "Simulateur d'aube",
     lbl_sunrise_min: "Aube (min)", lbl_lights: "Lumières d'éveil", lbl_snooze_min: "Répétition (min)",
     lbl_only_home: "Seulement à la maison", lbl_skip_entity: "Entité d'ignorance", lbl_skip_state: "État",
     lbl_on_ring: "Action à la sonnerie", lbl_on_dismiss: "Action à l'arrêt", lbl_none: "Aucune",
@@ -194,7 +238,18 @@ const I18N = {
     status_snoozed: "Pospuesta", status_dismissed: "Apagada", status_skipped: "Omitida",
     no_devices: "No se encontraron dispositivos HassClock.",
     lbl_label: "Etiqueta", lbl_days: "Días", lbl_speaker: "Altavoz", lbl_phone_speaker: "Teléfono (local)",
-    lbl_volume: "Volumen", lbl_sound_uri: "URI media / playlist", lbl_wakeup: "Luz de amanecer",
+    lbl_volume: "Volumen", lbl_sound: "Sonido / Música", lbl_sound_uri: "URI media / playlist",
+    btn_browse: "Explorar…", btn_select: "Elegir", btn_apply: "Aplicar",
+    tab_speaker_lib: "Biblioteca", tab_ha_media: "Medios HA y Radio", tab_phone_tone: "Tono móvil", tab_custom_url: "URL propia",
+    lbl_phone_tone: "Tono de alarma del móvil", lbl_no_sound: "Ninguno (solo luces / script)",
+    lbl_loading: "Cargando medios…", lbl_empty_folder: "No hay archivos de audio en esta carpeta.",
+    lbl_back: "Atrás", lbl_filter_media: "Filtrar listas, radio o archivos…",
+    lbl_local_media: "Medios locales (/media)", lbl_radio_browser: "Radio Browser",
+    lbl_custom_name: "Nombre visible (opcional)", lbl_custom_url_ph: "https://… o spotify:playlist:…",
+    lbl_phone_tone_hint: "Usa el tono de alarma o un audio local del teléfono (se configura en la app Android HassClock).",
+    lbl_speaker_no_browse: "Este altavoz no tiene biblioteca propia — elige archivos locales /media o Radio Browser (funciona sin Music Assistant).",
+    lbl_phone_media_hint: "Consejo: los archivos /media se reproducen en cualquier altavoz HA. En el teléfono elige tonos locales en la app HassClock.",
+    lbl_wakeup: "Luz de amanecer",
     lbl_sunrise_min: "Amanecer (min)", lbl_lights: "Luces", lbl_snooze_min: "Posponer (min)",
     lbl_only_home: "Solo en casa", lbl_skip_entity: "Entidad omitir", lbl_skip_state: "Estado",
     lbl_on_ring: "Acción al sonar", lbl_on_dismiss: "Acción al apagar", lbl_none: "Ninguna",
@@ -241,6 +296,9 @@ const SVG = {
   trash: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z"/></svg>`,
   sync: `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="vertical-align:-2px"><path d="M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z"/></svg>`,
   edit: `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"/></svg>`,
+  music: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12,3V13.55C11.41,13.21 10.73,13 10,13A4,4 0 0,0 6,17A4,4 0 0,0 10,21A4,4 0 0,0 14,17V7H18V3H12Z"/></svg>`,
+  folder: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z"/></svg>`,
+  radio: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M20,6A2,2 0 0,1 22,8V20A2,2 0 0,1 20,22H4A2,2 0 0,1 2,20V8C2,7.15 2.53,6.42 3.28,6.13L15.71,1L16.47,2.83L8.83,6H20M7,12A3,3 0 0,0 4,15A3,3 0 0,0 7,18A3,3 0 0,0 10,15A3,3 0 0,0 7,12M20,12V10H12V12H20M20,16V14H12V16H20Z"/></svg>`,
 };
 
 function getDict(hass) {
@@ -370,7 +428,231 @@ class HassClockCard extends HTMLElement {
     this._editingTime = null;     // { entryId, alarmId, hour, minute }
     this._editingAlarm = null;    // { entryId, alarmId, draft }
     this._editingDevice = null;   // { entryId, draft }
+    this._mb = this._newMbState();
     this._lastSig = "";
+  }
+
+  _newMbState() {
+    return { open: false, tab: "speaker", loading: false, error: "", note: "", filter: "", stack: [], items: [] };
+  }
+
+  _inferSoundSource(uri) {
+    const u = String(uri || "").trim();
+    if (!u) return "system_alarm";
+    if (/^(spotify:|https?:\/\/open\.spotify\.com)/i.test(u)) return "spotify";
+    return "music_assistant";
+  }
+
+  _normalizeMediaType(item) {
+    const id = String(item?.id || "");
+    const raw = String(item?.type || "").toLowerCase();
+    const cls = String(item?.media_class || "").toLowerCase();
+    if (id.startsWith("media-source://")) return "music";
+    if (["playlist", "track", "album", "artist", "radio", "podcast", "audiobook", "music"].includes(raw)) return raw;
+    if (["playlist", "track", "album", "artist", "podcast", "music"].includes(cls)) return cls;
+    return "music";
+  }
+
+  _soundBadge(uri) {
+    const u = String(uri || "").trim().toLowerCase();
+    if (!u) return "";
+    if (u.startsWith("media-source://radio_browser") || u.startsWith("radiobrowser://")) return "Radio";
+    if (u.startsWith("media-source://media_source")) return "HA /media";
+    if (u.startsWith("media-source://")) return "HA Media";
+    if (u.startsWith("spotify:") || u.includes("open.spotify.com")) return "Spotify";
+    if (u.startsWith("library://")) return "Music Assistant";
+    if (u.startsWith("http://") || u.startsWith("https://")) return "Stream";
+    return "";
+  }
+
+  _friendlySoundSummary(draft, isCompanion, t) {
+    const uri = String(draft.sound_uri || "").trim();
+    const title = String(draft.sound_title || "").trim();
+    const src = String(draft.sound_source || "").toLowerCase();
+    if ((!uri && !title) || (src === "system_alarm" && (!uri || uri.startsWith("content://")))) {
+      return {
+        title: title || (isCompanion ? t.lbl_phone_tone : t.lbl_no_sound),
+        badge: isCompanion ? t.phone : "",
+        hasCustom: Boolean(uri && !uri.startsWith("content://")),
+      };
+    }
+    let display = title;
+    if (!display && uri) {
+      try {
+        display = decodeURIComponent(uri.replace(/^media-source:\/\/media_source\/local\//i, "").replace(/^.*\//, ""));
+      } catch {
+        display = uri;
+      }
+      if (!display || display.length > 48) display = uri.slice(0, 48);
+    }
+    return { title: display, badge: this._soundBadge(uri), hasCustom: Boolean(uri) };
+  }
+
+  _filterAudioItems(children) {
+    if (!Array.isArray(children)) return [];
+    const skipCls = new Set(["image", "video", "camera", "tv_show", "movie", "season", "episode"]);
+    const skipId = /^media-source:\/\/(camera|image|image_upload|frigate|ai_task|tts)\b/i;
+    return children
+      .filter((c) => {
+        const cid = String(c?.media_content_id || "");
+        const cls = String(c?.media_class || "").toLowerCase();
+        if (skipCls.has(cls) || skipId.test(cid)) return false;
+        return Boolean(c?.can_play || c?.can_expand);
+      })
+      .map((c) => ({
+        title: String(c.title || c.media_content_id || ""),
+        id: String(c.media_content_id || ""),
+        type: String(c.media_content_type || ""),
+        media_class: String(c.media_class || ""),
+        can_play: Boolean(c.can_play),
+        can_expand: Boolean(c.can_expand),
+        thumbnail: String(c.thumbnail || ""),
+      }));
+  }
+
+  async _loadMediaBrowser(node = null) {
+    if (!this._editingAlarm || !this._hass) return;
+    const t = getDict(this._hass);
+    const mb = this._mb;
+    const speakerEid = String(this._editingAlarm.draft.speaker_entity_id || "");
+    mb.loading = true;
+    mb.error = "";
+    mb.filter = "";
+    if (!node) mb.stack = [];
+    this._render();
+
+    try {
+      if (mb.tab === "speaker" && speakerEid) {
+        const msg = { type: "media_player/browse_media", entity_id: speakerEid };
+        if (node) {
+          msg.media_content_id = node.id;
+          msg.media_content_type = node.type;
+        }
+        const res = await this._hass.callWS(msg);
+        const items = this._filterAudioItems(res?.children || []);
+        if (!node && items.length === 0) {
+          // Plain non-MA speaker (Cast / Nest / ESPHome / etc.) -> gracefully switch to HA Media & Radio!
+          mb.tab = "ha_media";
+          mb.note = t.lbl_speaker_no_browse;
+          mb.loading = false;
+          await this._loadMediaBrowser(null);
+          return;
+        }
+        mb.items = items;
+      } else if (mb.tab === "ha_media") {
+        const msg = { type: "media_source/browse_media" };
+        if (node) msg.media_content_id = node.id;
+        try {
+          const res = await this._hass.callWS(msg);
+          mb.items = this._filterAudioItems(res?.children || []);
+        } catch {
+          if (!node) {
+            mb.items = [
+              { title: t.lbl_local_media, id: "media-source://media_source", type: "directory", media_class: "directory", can_play: false, can_expand: true, thumbnail: "" },
+              { title: t.lbl_radio_browser, id: "media-source://radio_browser", type: "directory", media_class: "directory", can_play: false, can_expand: true, thumbnail: "" },
+            ];
+          } else {
+            mb.items = [];
+          }
+        }
+      }
+    } catch (err) {
+      if (mb.tab === "speaker" && !node) {
+        mb.tab = "ha_media";
+        mb.note = t.lbl_speaker_no_browse;
+        mb.loading = false;
+        await this._loadMediaBrowser(null);
+        return;
+      }
+      mb.items = [];
+      mb.error = err?.message || String(err || "Failed to load media");
+    }
+    mb.loading = false;
+    this._render();
+  }
+
+  _renderMediaListHtml(t) {
+    const mb = this._mb;
+    const q = (mb.filter || "").trim().toLowerCase();
+    const visible = q ? mb.items.filter((it) => it.title.toLowerCase().includes(q)) : mb.items;
+    if (mb.loading) return `<div class="mb-status">${esc(t.lbl_loading)}</div>`;
+    if (mb.error) return `<div class="mb-status mb-err">${esc(mb.error)}</div>`;
+    if (visible.length === 0) return `<div class="mb-status">${esc(t.lbl_empty_folder)}</div>`;
+
+    return visible.slice(0, 80).map((it) => {
+      const idx = mb.items.indexOf(it);
+      const isRadio = it.id.includes("radio") || it.media_class === "radio";
+      const thumb = it.thumbnail
+        ? `<img class="mb-thumb" src="${esc(it.thumbnail)}" alt="" loading="lazy" />`
+        : `<span class="mb-ico">${it.can_expand && !it.can_play ? SVG.folder : isRadio ? SVG.radio : SVG.music}</span>`;
+      const rowAct = it.can_expand ? "mb_expand" : "mb_pick";
+      const pickBtn = it.can_play && it.can_expand
+        ? `<button type="button" class="btn btn-primary mb-pick-btn" data-action="mb_pick" data-idx="${idx}">${esc(t.btn_select)}</button>`
+        : "";
+      const chev = it.can_expand ? `<span class="mb-chev">›</span>` : "";
+      return `
+        <div class="mb-item">
+          <button type="button" class="mb-row-btn" data-action="${rowAct}" data-idx="${idx}">
+            ${thumb}
+            <span class="mb-title">${esc(it.title)}</span>
+            ${chev}
+          </button>
+          ${pickBtn}
+        </div>
+      `;
+    }).join("");
+  }
+
+  _renderMediaBrowser(isCompanion, draft, t) {
+    const mb = this._mb;
+    const hasSpeaker = Boolean(draft.speaker_entity_id);
+    const tabs = [];
+    if (hasSpeaker) tabs.push(["speaker", t.tab_speaker_lib]);
+    tabs.push(["ha_media", t.tab_ha_media]);
+    if (isCompanion) tabs.push(["phone", t.tab_phone_tone]);
+    tabs.push(["custom", t.tab_custom_url]);
+
+    const tabBar = tabs.map(([id, lbl]) =>
+      `<button type="button" class="mb-tab ${mb.tab === id ? "on" : ""}" data-action="mb_tab" data-tab="${id}">${esc(lbl)}</button>`
+    ).join("");
+
+    let body = "";
+    if (mb.tab === "phone") {
+      body = `
+        <div class="mb-panel">
+          <div class="mb-hint">${esc(t.lbl_phone_tone_hint)}</div>
+          <button type="button" class="btn btn-primary" data-action="mb_use_phone_tone">${esc(t.lbl_phone_tone)}</button>
+        </div>
+      `;
+    } else if (mb.tab === "custom") {
+      body = `
+        <div class="mb-panel">
+          <input type="text" id="mb_custom_title" value="${esc(draft.sound_title || "")}" placeholder="${esc(t.lbl_custom_name)}" />
+          <input type="text" id="mb_custom_uri" value="${esc(draft.sound_uri || "")}" placeholder="${esc(t.lbl_custom_url_ph)}" />
+          <div class="mb-custom-acts">
+            <button type="button" class="btn btn-primary" data-action="mb_apply_custom">${esc(t.btn_apply)}</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const curFolder = mb.stack.length > 0 ? mb.stack[mb.stack.length - 1].title : "";
+      const nav = mb.stack.length > 0
+        ? `<div class="mb-nav"><button type="button" class="btn mb-back-btn" data-action="mb_back">← ${esc(t.lbl_back)}</button><span class="mb-crumb">${esc(curFolder)}</span></div>`
+        : "";
+      const noteText = mb.note || (!hasSpeaker && isCompanion && mb.tab === "ha_media" ? t.lbl_phone_media_hint : "");
+      const noteHtml = noteText ? `<div class="mb-note">${esc(noteText)}</div>` : "";
+      const filterHtml = mb.items.length > 5
+        ? `<input type="text" class="mb-filter" value="${esc(mb.filter || "")}" placeholder="${esc(t.lbl_filter_media)}" />`
+        : "";
+      body = `${noteHtml}${nav}${filterHtml}<div class="mb-list">${this._renderMediaListHtml(t)}</div>`;
+    }
+
+    return `
+      <div class="mb-box">
+        <div class="mb-tabs">${tabBar}</div>
+        ${body}
+      </div>
+    `;
   }
 
   static getConfigElement() { return document.createElement("hassclock-card-editor"); }
@@ -475,10 +757,26 @@ class HassClockCard extends HTMLElement {
             <span>${esc(t.lbl_volume)}: <strong id="ed_vol_lbl">${Number(draft.volume ?? 65)}%</strong></span>
             <input type="range" id="ed_volume" min="5" max="100" step="5" value="${Number(draft.volume ?? 65)}" />
           </label>
-          <label class="field field-wide">
-            <span>${esc(t.lbl_sound_uri)}</span>
-            <input type="text" id="ed_sound_uri" value="${esc(draft.sound_uri || "")}" placeholder="spotify://playlist/... / radiobrowser://..." />
-          </label>
+          <div class="field field-wide">
+            <span>${esc(t.lbl_sound)}</span>
+            ${(() => {
+              const s = this._friendlySoundSummary(draft, isCompanion, t);
+              return `
+                <div class="sound-picker-row">
+                  <div class="sound-current">
+                    <span class="sound-ico">${SVG.music}</span>
+                    <span class="sound-name">${esc(s.title)}</span>
+                    ${s.badge ? `<span class="chip">${esc(s.badge)}</span>` : ""}
+                  </div>
+                  <div class="sound-btns">
+                    <button type="button" class="btn ${this._mb.open ? "btn-primary" : ""}" data-action="mb_toggle">${esc(t.btn_browse)}</button>
+                    ${s.hasCustom ? `<button type="button" class="icon-btn" title="${esc(t.cancel)}" data-action="mb_clear">✕</button>` : ""}
+                  </div>
+                </div>
+                ${this._mb.open ? this._renderMediaBrowser(isCompanion, draft, t) : ""}
+              `;
+            })()}
+          </div>
           <label class="field check-row">
             <input type="checkbox" id="ed_wakeup" ${draft.wake_up_light ? "checked" : ""} />
             <span>${esc(t.lbl_wakeup)}</span>
@@ -728,6 +1026,34 @@ class HassClockCard extends HTMLElement {
         .light-chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 110px; overflow-y: auto; padding-top: 2px; }
         .light-chip { border: 1px solid var(--divider-color, rgba(255,255,255,0.2)); background: transparent; color: var(--secondary-text-color); border-radius: 999px; padding: 3px 9px; font-size: 0.74rem; cursor: pointer; }
         .light-chip.on { background: rgba(255,167,38,0.2); border-color: #ffa726; color: #ffa726; font-weight: 500; }
+        .sound-picker-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--divider-color, rgba(255,255,255,0.2)); background: var(--card-background-color, rgba(0,0,0,0.2)); }
+        .sound-current { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+        .sound-ico { color: var(--primary-color, #03a9f4); display: inline-flex; flex-shrink: 0; }
+        .sound-name { color: var(--primary-text-color); font-size: 0.84rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sound-btns { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+        .mb-box { margin-top: 6px; padding: 8px; border-radius: 9px; border: 1px solid var(--divider-color, rgba(255,255,255,0.16)); background: var(--secondary-background-color, rgba(0,0,0,0.22)); display: flex; flex-direction: column; gap: 7px; }
+        .mb-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+        .mb-tab { border: 1px solid var(--divider-color, rgba(255,255,255,0.18)); background: transparent; color: var(--secondary-text-color); border-radius: 7px; padding: 4px 8px; font-size: 0.74rem; font-weight: 500; cursor: pointer; font-family: inherit; }
+        .mb-tab.on { background: var(--primary-color, #03a9f4); border-color: transparent; color: #fff; }
+        .mb-note { font-size: 0.74rem; color: var(--secondary-text-color); padding: 4px 6px; border-radius: 6px; background: rgba(3,169,244,0.1); }
+        .mb-nav { display: flex; align-items: center; gap: 8px; }
+        .mb-back-btn { padding: 3px 8px; font-size: 0.75rem; }
+        .mb-crumb { font-size: 0.78rem; font-weight: 600; color: var(--primary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mb-filter { width: 100%; box-sizing: border-box; font-size: 0.8rem !important; padding: 5px 8px !important; }
+        .mb-list { display: flex; flex-direction: column; gap: 3px; max-height: 220px; overflow-y: auto; }
+        .mb-item { display: flex; align-items: center; gap: 5px; }
+        .mb-row-btn { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 5px 6px; color: var(--primary-text-color); cursor: pointer; font-family: inherit; font-size: 0.82rem; }
+        .mb-row-btn:hover { background: rgba(3,169,244,0.12); border-color: rgba(3,169,244,0.3); }
+        .mb-thumb { width: 26px; height: 26px; border-radius: 5px; object-fit: cover; flex-shrink: 0; }
+        .mb-ico { width: 26px; height: 26px; border-radius: 5px; background: rgba(3,169,244,0.14); color: var(--primary-color, #03a9f4); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .mb-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mb-chev { color: var(--secondary-text-color); font-size: 1rem; padding-left: 4px; }
+        .mb-pick-btn { padding: 4px 8px; font-size: 0.74rem; flex-shrink: 0; }
+        .mb-status { font-size: 0.8rem; color: var(--secondary-text-color); padding: 10px 4px; text-align: center; }
+        .mb-err { color: #ef5350; }
+        .mb-panel { display: flex; flex-direction: column; gap: 7px; padding: 4px 2px; }
+        .mb-hint { font-size: 0.76rem; color: var(--secondary-text-color); line-height: 1.35; }
+        .mb-custom-acts { display: flex; justify-content: flex-end; }
         .drawer-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08)); }
         .device-footer { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08)); }
         .add-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08)); }
@@ -786,6 +1112,28 @@ class HassClockCard extends HTMLElement {
         if (lbl) lbl.textContent = `${e.target.value}%`;
       });
     }
+    const spkSel = root.getElementById("ed_speaker");
+    if (spkSel) {
+      spkSel.addEventListener("change", () => {
+        this._syncAlarmDraftFromDom();
+        if (this._mb.open) {
+          this._mb.note = "";
+          this._mb.tab = this._editingAlarm.draft.speaker_entity_id ? "speaker" : "ha_media";
+          this._loadMediaBrowser(null);
+        }
+      });
+    }
+    const mbFilter = root.querySelector(".mb-filter");
+    if (mbFilter) {
+      mbFilter.addEventListener("input", (e) => {
+        this._mb.filter = e.target.value;
+        const listEl = root.querySelector(".mb-list");
+        if (listEl) {
+          listEl.innerHTML = this._renderMediaListHtml(getDict(this._hass));
+          this._bindMediaListButtons(listEl);
+        }
+      });
+    }
     const addHourEl = root.querySelector(".add-hour");
     if (addHourEl) addHourEl.addEventListener("change", (e) => { this._addHour = Number(e.target.value); });
     const addMinEl = root.querySelector(".add-minute");
@@ -829,6 +1177,7 @@ class HassClockCard extends HTMLElement {
           const aid = b.dataset.alarm;
           this._editingTime = null;
           this._editingDevice = null;
+          this._mb = this._newMbState();
           if (this._editingAlarm && this._editingAlarm.entryId === entryId && this._editingAlarm.alarmId === aid) {
             this._editingAlarm = null;
           } else {
@@ -836,6 +1185,62 @@ class HassClockCard extends HTMLElement {
             const al = (dev?.attributes?.alarms || []).find((x) => String(x.id) === String(aid)) || {};
             this._editingAlarm = { entryId, alarmId: aid, draft: JSON.parse(JSON.stringify(al)) };
           }
+          this._render();
+        } else if (act === "mb_toggle" && this._editingAlarm) {
+          this._syncAlarmDraftFromDom();
+          if (this._mb.open) {
+            this._mb.open = false;
+            this._render();
+          } else {
+            this._mb = this._newMbState();
+            this._mb.open = true;
+            this._mb.tab = this._editingAlarm.draft.speaker_entity_id ? "speaker" : "ha_media";
+            this._loadMediaBrowser(null);
+          }
+        } else if (act === "mb_clear" && this._editingAlarm) {
+          this._syncAlarmDraftFromDom();
+          this._editingAlarm.draft.sound_source = "system_alarm";
+          this._editingAlarm.draft.sound_uri = "";
+          this._editingAlarm.draft.sound_title = "";
+          this._mb.open = false;
+          this._render();
+        } else if (act === "mb_tab" && this._editingAlarm) {
+          this._syncAlarmDraftFromDom();
+          this._mb.tab = b.dataset.tab;
+          this._mb.note = "";
+          this._mb.error = "";
+          this._mb.stack = [];
+          this._mb.filter = "";
+          if (this._mb.tab === "speaker" || this._mb.tab === "ha_media") {
+            this._loadMediaBrowser(null);
+          } else {
+            this._render();
+          }
+        } else if (act === "mb_back" && this._editingAlarm) {
+          this._syncAlarmDraftFromDom();
+          this._mb.stack.pop();
+          const prev = this._mb.stack.length > 0 ? this._mb.stack[this._mb.stack.length - 1] : null;
+          this._loadMediaBrowser(prev);
+        } else if (act === "mb_expand" && this._editingAlarm) {
+          this._handleMediaAction("mb_expand", Number(b.dataset.idx));
+        } else if (act === "mb_pick" && this._editingAlarm) {
+          this._handleMediaAction("mb_pick", Number(b.dataset.idx));
+        } else if (act === "mb_use_phone_tone" && this._editingAlarm) {
+          this._syncAlarmDraftFromDom();
+          this._editingAlarm.draft.sound_source = "system_alarm";
+          this._editingAlarm.draft.sound_uri = "";
+          this._editingAlarm.draft.sound_title = "";
+          this._mb.open = false;
+          this._render();
+        } else if (act === "mb_apply_custom" && this._editingAlarm) {
+          this._syncAlarmDraftFromDom();
+          const uri = String(root.getElementById("mb_custom_uri")?.value || "").trim();
+          const title = String(root.getElementById("mb_custom_title")?.value || "").trim();
+          this._editingAlarm.draft.sound_uri = uri;
+          this._editingAlarm.draft.sound_title = title;
+          this._editingAlarm.draft.sound_source = this._inferSoundSource(uri);
+          this._editingAlarm.draft.sound_media_type = uri.startsWith("media-source://") || uri.startsWith("http") ? "music" : "playlist";
+          this._mb.open = false;
           this._render();
         } else if (act === "ed_day" && this._editingAlarm) {
           this._syncAlarmDraftFromDom();
@@ -856,7 +1261,10 @@ class HassClockCard extends HTMLElement {
           const { entryId: eId, alarmId, draft } = this._editingAlarm;
           const spkEid = String(draft.speaker_entity_id || "");
           const spkName = spkEid ? (this._hass?.states?.[spkEid]?.attributes?.friendly_name || spkEid) : "Phone";
+          const soundUri = String(draft.sound_uri || "");
+          const soundSrc = draft.sound_source || this._inferSoundSource(soundUri);
           this._editingAlarm = null;
+          this._mb = this._newMbState();
           this._callService("set_alarm", {
             entry_id: eId,
             alarm_id: alarmId,
@@ -866,7 +1274,10 @@ class HassClockCard extends HTMLElement {
             speaker_entity_id: spkEid,
             speaker: spkName,
             volume: Number(draft.volume ?? 65),
-            sound_uri: draft.sound_uri || "",
+            sound_source: soundSrc,
+            sound_uri: soundUri,
+            sound_title: String(draft.sound_title || ""),
+            sound_media_type: String(draft.sound_media_type || (soundUri.startsWith("media-source://") ? "music" : "playlist")),
             wake_up_light: Boolean(draft.wake_up_light),
             wake_up_duration: Number(draft.wake_up_duration ?? 15),
             wake_up_lights: draft.wake_up_lights || [],
@@ -880,6 +1291,7 @@ class HassClockCard extends HTMLElement {
           this._render();
         } else if (act === "cancel_alarm_drawer") {
           this._editingAlarm = null;
+          this._mb = this._newMbState();
           this._render();
         } else if (act === "open_dev_drawer") {
           this._editingAlarm = null;
@@ -924,6 +1336,33 @@ class HassClockCard extends HTMLElement {
         }
       });
     });
+  }
+
+  _bindMediaListButtons(listEl) {
+    listEl.querySelectorAll("button[data-action]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        const b = ev.currentTarget;
+        this._handleMediaAction(b.dataset.action, Number(b.dataset.idx));
+      });
+    });
+  }
+
+  _handleMediaAction(act, idx) {
+    if (!this._editingAlarm) return;
+    const item = this._mb.items[idx];
+    if (!item) return;
+    this._syncAlarmDraftFromDom();
+    if (act === "mb_expand") {
+      this._mb.stack.push(item);
+      this._loadMediaBrowser(item);
+    } else if (act === "mb_pick") {
+      this._editingAlarm.draft.sound_uri = item.id;
+      this._editingAlarm.draft.sound_title = item.title;
+      this._editingAlarm.draft.sound_media_type = this._normalizeMediaType(item);
+      this._editingAlarm.draft.sound_source = this._inferSoundSource(item.id);
+      this._mb.open = false;
+      this._render();
+    }
   }
 }
 
