@@ -1,9 +1,10 @@
 /**
- * HassClock Custom Lovelace Card (`custom:hassclock-card`) — v0.2.0
+ * HassClock Custom Lovelace Card (`custom:hassclock-card`) — v0.2.1
  * Auto-registered by the `hassclock` Home Assistant integration.
  *
  * Supports both HassClock Android Phone Companion (bidirectional sync) and
  * Standalone Home Assistant 3-phase alarms in 5 languages (EN, NL, DE, FR, ES).
+ * Uses a built-in inline time stepper (no flaky native <input type="time"> in mobile WebViews).
  */
 
 const I18N = {
@@ -24,6 +25,8 @@ const I18N = {
     skip_next: "Skip next occurrence",
     restore_next: "Restore next occurrence",
     delete_alarm: "Delete alarm",
+    edit_time: "Tap to change time",
+    save: "Save",
     waiting_sync: "Waiting for first sync from HassClock Android app...",
     label_placeholder: "Label (optional)",
     add: "Add",
@@ -67,6 +70,8 @@ const I18N = {
     skip_next: "Volgende overslaan",
     restore_next: "Overslaan ongedaan maken",
     delete_alarm: "Wekker verwijderen",
+    edit_time: "Tik om tijd te wijzigen",
+    save: "Opslaan",
     waiting_sync: "Wacht op eerste synchronisatie van de HassClock-app...",
     label_placeholder: "Naam (optioneel)",
     add: "Toevoegen",
@@ -110,6 +115,8 @@ const I18N = {
     skip_next: "Nächsten überspringen",
     restore_next: "Wiederherstellen",
     delete_alarm: "Wecker löschen",
+    edit_time: "Tippen zum Ändern der Zeit",
+    save: "Speichern",
     waiting_sync: "Warte auf erste Synchronisation der HassClock-App...",
     label_placeholder: "Bezeichnung (optional)",
     add: "Hinzufügen",
@@ -153,6 +160,8 @@ const I18N = {
     skip_next: "Ignorer le prochain",
     restore_next: "Rétablir le prochain",
     delete_alarm: "Supprimer le réveil",
+    edit_time: "Appuyer pour modifier l'heure",
+    save: "Enregistrer",
     waiting_sync: "En attente de la première synchronisation de l'application HassClock...",
     label_placeholder: "Libellé (optionnel)",
     add: "Ajouter",
@@ -196,6 +205,8 @@ const I18N = {
     skip_next: "Omitir la próxima",
     restore_next: "Restaurar la próxima",
     delete_alarm: "Eliminar alarma",
+    edit_time: "Toca para cambiar la hora",
+    save: "Guardar",
     waiting_sync: "Esperando la primera sincronización desde la app HassClock...",
     label_placeholder: "Etiqueta (opcional)",
     add: "Añadir",
@@ -230,10 +241,23 @@ const SVG_MOON = `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentC
 const SVG_SKIP = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M16,18H18V6H16M6,18L14.5,12L6,6V18Z"/></svg>`;
 const SVG_TRASH = `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z"/></svg>`;
 const SVG_SYNC = `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="vertical-align:-2px" aria-hidden="true"><path d="M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z"/></svg>`;
+const SVG_EDIT = `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"/></svg>`;
 
 function getDict(hass) {
   const raw = (hass?.locale?.language || hass?.language || "en").toLowerCase().split(/[-_]/)[0];
   return I18N[raw] || I18N.en;
+}
+
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+
+function numOptions(max, selected) {
+  let out = "";
+  for (let i = 0; i < max; i++) {
+    out += `<option value="${i}" ${i === selected ? "selected" : ""}>${pad2(i)}</option>`;
+  }
+  return out;
 }
 
 class HassClockCard extends HTMLElement {
@@ -243,7 +267,11 @@ class HassClockCard extends HTMLElement {
     this._config = {};
     this._hass = null;
     this._addingFor = null;
+    this._addHour = 7;
+    this._addMinute = 30;
+    this._addLabel = "";
     this._addDays = new Set([1, 2, 3, 4, 5]);
+    this._editing = null; // { entryId, alarmId, hour, minute }
     this._lastSig = "";
   }
 
@@ -334,6 +362,8 @@ class HassClockCard extends HTMLElement {
       ) +
       "|" +
       String(this._addingFor || "") +
+      "|" +
+      JSON.stringify(this._editing) +
       "|" +
       Array.from(this._addDays).sort().join(",")
     );
@@ -431,9 +461,14 @@ class HassClockCard extends HTMLElement {
                 .map((al) => {
                   const enabled = Boolean(al.enabled);
                   const skipNext = Boolean(al.skip_next);
-                  const timeStr =
-                    al.time ||
-                    `${String(al.hour ?? 7).padStart(2, "0")}:${String(al.minute ?? 0).padStart(2, "0")}`;
+                  const hour = Number.isFinite(Number(al.hour)) ? Number(al.hour) : 7;
+                  const minute = Number.isFinite(Number(al.minute)) ? Number(al.minute) : 0;
+                  const timeStr = `${pad2(hour)}:${pad2(minute)}`;
+                  const isEditingThis =
+                    this._editing &&
+                    this._editing.entryId === entryId &&
+                    this._editing.alarmId === String(al.id);
+
                   const daysText = this._formatDays(al.days);
                   const metaParts = [
                     daysText,
@@ -466,36 +501,65 @@ class HassClockCard extends HTMLElement {
                         >${SVG_TRASH}</button>`
                       : "";
 
-                  return `
-                    <div class="alarm-row ${enabled ? "" : "disabled"}">
-                      <div class="alarm-left">
-                        <div class="time-wrap">
-                          <input
-                            type="time"
-                            class="time-input"
-                            value="${this._escape(timeStr)}"
-                            data-action="set_time"
-                            data-entry="${this._escape(entryId)}"
-                            data-alarm="${this._escape(al.id)}"
-                          />
-                          ${skipNext ? `<span class="chip chip-warn">${this._escape(t.skipped)}</span>` : ""}
+                  const stepperHtml = isEditingThis
+                    ? `
+                      <div class="time-stepper">
+                        <div class="step-group">
+                          <button type="button" class="step-btn" data-action="step_h" data-delta="-1">−</button>
+                          <span class="step-val">${pad2(this._editing.hour)}</span>
+                          <button type="button" class="step-btn" data-action="step_h" data-delta="1">+</button>
                         </div>
-                        ${metaHtml}
+                        <span class="step-colon">:</span>
+                        <div class="step-group">
+                          <button type="button" class="step-btn" data-action="step_m" data-delta="-5">−5</button>
+                          <button type="button" class="step-btn" data-action="step_m" data-delta="-1">−</button>
+                          <span class="step-val">${pad2(this._editing.minute)}</span>
+                          <button type="button" class="step-btn" data-action="step_m" data-delta="1">+</button>
+                          <button type="button" class="step-btn" data-action="step_m" data-delta="5">+5</button>
+                        </div>
+                        <div class="step-actions">
+                          <button type="button" class="btn btn-primary" data-action="save_time">${this._escape(t.save)}</button>
+                          <button type="button" class="btn" data-action="cancel_time">${this._escape(t.cancel)}</button>
+                        </div>
                       </div>
-                      <div class="alarm-right">
-                        ${delBtn}
-                        ${skipBtn}
-                        <label class="switch">
-                          <input
-                            type="checkbox"
-                            ${enabled ? "checked" : ""}
-                            data-action="toggle"
-                            data-entry="${this._escape(entryId)}"
-                            data-alarm="${this._escape(al.id)}"
-                          />
-                          <span class="slider"></span>
-                        </label>
+                    `
+                    : "";
+
+                  return `
+                    <div class="alarm-wrap">
+                      <div class="alarm-row ${enabled ? "" : "disabled"}">
+                        <div class="alarm-left">
+                          <div class="time-wrap">
+                            <button
+                              type="button"
+                              class="time-btn ${isEditingThis ? "editing" : ""}"
+                              title="${this._escape(t.edit_time)}"
+                              data-action="open_time"
+                              data-entry="${this._escape(entryId)}"
+                              data-alarm="${this._escape(al.id)}"
+                              data-hour="${hour}"
+                              data-minute="${minute}"
+                            ><span>${this._escape(timeStr)}</span><span class="edit-ico">${SVG_EDIT}</span></button>
+                            ${skipNext ? `<span class="chip chip-warn">${this._escape(t.skipped)}</span>` : ""}
+                          </div>
+                          ${metaHtml}
+                        </div>
+                        <div class="alarm-right">
+                          ${delBtn}
+                          ${skipBtn}
+                          <label class="switch">
+                            <input
+                              type="checkbox"
+                              ${enabled ? "checked" : ""}
+                              data-action="toggle"
+                              data-entry="${this._escape(entryId)}"
+                              data-alarm="${this._escape(al.id)}"
+                            />
+                            <span class="slider"></span>
+                          </label>
+                        </div>
                       </div>
+                      ${stepperHtml}
                     </div>
                   `;
                 })
@@ -514,8 +578,12 @@ class HassClockCard extends HTMLElement {
             ? `
               <div class="add-form">
                 <div class="add-row">
-                  <input type="time" class="add-time" value="07:30" />
-                  <input type="text" class="add-label" placeholder="${this._escape(t.label_placeholder)}" />
+                  <div class="select-time">
+                    <select class="add-hour" aria-label="Hour">${numOptions(24, this._addHour)}</select>
+                    <span>:</span>
+                    <select class="add-minute" aria-label="Minute">${numOptions(60, this._addMinute)}</select>
+                  </div>
+                  <input type="text" class="add-label" value="${this._escape(this._addLabel)}" placeholder="${this._escape(t.label_placeholder)}" />
                 </div>
                 <div class="add-row">
                   <div class="day-pills">${dayPills}</div>
@@ -587,24 +655,13 @@ class HassClockCard extends HTMLElement {
           gap: 8px;
           margin-bottom: ${compact ? "5px" : "8px"};
         }
-        .device-title-row {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          flex-wrap: wrap;
-        }
+        .device-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .device-name { font-weight: 600; font-size: ${compact ? "0.92rem" : "0.98rem"}; }
         .device-sub { font-size: 0.8rem; color: var(--secondary-text-color); white-space: nowrap; }
         .chip {
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          font-size: 0.7rem;
-          padding: 2px 7px;
-          border-radius: 999px;
-          background: rgba(3, 169, 244, 0.16);
-          color: var(--primary-color, #03a9f4);
-          font-weight: 500;
+          display: inline-flex; align-items: center; gap: 4px;
+          font-size: 0.7rem; padding: 2px 7px; border-radius: 999px;
+          background: rgba(3, 169, 244, 0.16); color: var(--primary-color, #03a9f4); font-weight: 500;
         }
         .chip-warn { background: rgba(255, 167, 38, 0.18); color: #ffa726; }
         .chip-night { background: rgba(126, 87, 194, 0.2); color: #b39ddb; }
@@ -617,123 +674,86 @@ class HassClockCard extends HTMLElement {
           100% { box-shadow: 0 0 0 0 rgba(239, 83, 80, 0); }
         }
         .ringing-banner {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-          background: rgba(244, 67, 54, 0.16);
-          border: 1px solid rgba(244, 67, 54, 0.45);
-          border-radius: 10px;
-          padding: 10px 12px;
-          margin-bottom: 10px;
+          display: flex; align-items: center; justify-content: space-between; gap: 8px;
+          background: rgba(244, 67, 54, 0.16); border: 1px solid rgba(244, 67, 54, 0.45);
+          border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
         }
         .prealarm-banner {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-          background: rgba(255, 167, 38, 0.15);
-          border: 1px solid rgba(255, 167, 38, 0.42);
-          border-radius: 10px;
-          padding: 8px 12px;
-          margin-bottom: 10px;
-          color: #ffa726;
+          display: flex; align-items: center; justify-content: space-between; gap: 8px;
+          background: rgba(255, 167, 38, 0.15); border: 1px solid rgba(255, 167, 38, 0.42);
+          border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; color: #ffa726;
         }
         .ringing-text { display: flex; align-items: center; gap: 8px; }
-        .pulse-dot {
-          width: 10px; height: 10px; border-radius: 50%;
-          background: #ef5350;
-          animation: hc-pulse 1.5s infinite;
-        }
+        .pulse-dot { width: 10px; height: 10px; border-radius: 50%; background: #ef5350; animation: hc-pulse 1.5s infinite; }
         .ringing-actions { display: flex; gap: 6px; }
+        .alarm-wrap { border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08)); }
         .alarm-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-          padding: ${compact ? "5px 0" : "8px 0"};
-          border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08));
+          display: flex; align-items: center; justify-content: space-between; gap: 10px;
+          padding: ${compact ? "6px 0" : "9px 0"};
         }
         .alarm-row.disabled { opacity: 0.5; }
         .alarm-left { min-width: 0; flex: 1; }
         .time-wrap { display: flex; align-items: center; gap: 8px; }
-        .time-input {
-          background: transparent;
-          border: 1px solid transparent;
-          border-radius: 8px;
-          color: var(--primary-text-color);
-          font-size: ${compact ? "1.22rem" : "1.45rem"};
-          font-weight: 600;
-          font-family: inherit;
-          padding: 2px 4px;
-          cursor: pointer;
+        .time-btn {
+          display: inline-flex; align-items: center; gap: 6px;
+          background: transparent; border: 1px solid transparent; border-radius: 8px;
+          color: var(--primary-text-color); font-size: ${compact ? "1.3rem" : "1.55rem"};
+          font-weight: 600; font-family: inherit; font-variant-numeric: tabular-nums;
+          padding: 1px 6px 1px 2px; cursor: pointer; letter-spacing: -0.02em;
         }
-        .time-input:hover, .time-input:focus {
+        .time-btn:hover, .time-btn.editing {
           border-color: var(--primary-color, #03a9f4);
-          outline: none;
+          background: rgba(3, 169, 244, 0.08);
         }
-        .time-input::-webkit-calendar-picker-indicator {
-          opacity: 0.45;
-          cursor: pointer;
-          filter: invert(0.5);
-          width: 16px;
-          height: 16px;
+        .edit-ico { opacity: 0.35; display: inline-flex; align-items: center; color: var(--secondary-text-color); }
+        .time-btn:hover .edit-ico, .time-btn.editing .edit-ico { opacity: 0.9; color: var(--primary-color, #03a9f4); }
+        .time-stepper {
+          display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+          padding: 8px 10px; margin-bottom: 8px; border-radius: 10px;
+          background: var(--card-background-color, rgba(0,0,0,0.18));
+          border: 1px solid var(--primary-color, #03a9f4);
         }
-        .time-input:hover::-webkit-calendar-picker-indicator {
-          opacity: 0.85;
+        .step-group { display: inline-flex; align-items: center; gap: 4px; }
+        .step-btn {
+          min-width: 28px; height: 28px; border-radius: 7px;
+          border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
+          background: transparent; color: var(--primary-text-color);
+          font-size: 0.8rem; font-weight: 600; cursor: pointer; padding: 0 6px;
         }
+        .step-btn:hover { border-color: var(--primary-color, #03a9f4); color: var(--primary-color, #03a9f4); }
+        .step-val { min-width: 26px; text-align: center; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+        .step-colon { font-weight: 700; font-size: 1.05rem; opacity: 0.6; }
+        .step-actions { display: flex; gap: 6px; margin-left: auto; }
         .alarm-meta {
-          font-size: 0.78rem;
-          color: var(--secondary-text-color);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          padding-left: 4px;
+          font-size: 0.78rem; color: var(--secondary-text-color);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 2px;
         }
         .alarm-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
         .icon-btn {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          background: transparent;
-          border: 1px solid var(--divider-color, rgba(255,255,255,0.16));
-          border-radius: 8px;
-          color: var(--secondary-text-color);
-          width: 32px;
-          height: 28px;
-          cursor: pointer;
-          padding: 0;
+          display: inline-flex; align-items: center; justify-content: center;
+          background: transparent; border: 1px solid var(--divider-color, rgba(255,255,255,0.16));
+          border-radius: 8px; color: var(--secondary-text-color);
+          width: 32px; height: 28px; cursor: pointer; padding: 0;
         }
         .icon-btn:hover { border-color: var(--primary-color, #03a9f4); color: var(--primary-text-color); }
-        .icon-btn.active {
-          border-color: #ffa726;
-          color: #ffa726;
-          background: rgba(255, 167, 38, 0.14);
-        }
+        .icon-btn.active { border-color: #ffa726; color: #ffa726; background: rgba(255, 167, 38, 0.14); }
         .icon-btn.icon-danger:hover { border-color: #ef5350; color: #ef5350; }
         .switch { position: relative; display: inline-block; width: 42px; height: 24px; }
         .switch input { opacity: 0; width: 0; height: 0; }
         .slider {
           position: absolute; cursor: pointer; inset: 0;
-          background-color: rgba(150, 150, 150, 0.35);
-          transition: 0.2s; border-radius: 24px;
+          background-color: rgba(150, 150, 150, 0.35); transition: 0.2s; border-radius: 24px;
         }
         .slider:before {
           position: absolute; content: ""; height: 18px; width: 18px;
-          left: 3px; bottom: 3px; background-color: #fff;
-          transition: 0.2s; border-radius: 50%;
+          left: 3px; bottom: 3px; background-color: #fff; transition: 0.2s; border-radius: 50%;
         }
         input:checked + .slider { background-color: var(--primary-color, #03a9f4); }
         input:checked + .slider:before { transform: translateX(18px); }
         .btn {
           border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
-          background: transparent;
-          color: var(--primary-text-color);
-          border-radius: 8px;
-          padding: 6px 10px;
-          cursor: pointer;
-          font-weight: 500;
-          font-size: 0.82rem;
+          background: transparent; color: var(--primary-text-color);
+          border-radius: 8px; padding: 6px 10px; cursor: pointer; font-weight: 500; font-size: 0.82rem;
         }
         .btn-primary, .btn-snooze { background: var(--primary-color, #03a9f4); color: #fff; border-color: transparent; }
         .btn-dismiss { background: #ef5350; color: #fff; border-color: transparent; }
@@ -744,17 +764,14 @@ class HassClockCard extends HTMLElement {
         }
         .add-form {
           display: flex; flex-direction: column; gap: 8px;
-          margin-top: 8px; padding-top: 8px;
-          border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08));
+          margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.08));
         }
         .add-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
-        .add-form input {
-          background: var(--secondary-background-color, rgba(255,255,255,0.05));
+        .select-time { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+        .add-form select, .add-form input {
+          background: var(--card-background-color, rgba(255,255,255,0.05));
           border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
-          color: var(--primary-text-color);
-          border-radius: 8px;
-          padding: 6px 8px;
-          font-family: inherit;
+          color: var(--primary-text-color); border-radius: 8px; padding: 6px 8px; font-family: inherit;
         }
         .add-label { flex: 1; min-width: 110px; }
         .day-pills { display: flex; gap: 4px; }
@@ -764,10 +781,7 @@ class HassClockCard extends HTMLElement {
           background: transparent; color: var(--secondary-text-color);
           font-size: 0.72rem; font-weight: 600; cursor: pointer; padding: 0;
         }
-        .day-pill.on {
-          background: var(--primary-color, #03a9f4);
-          border-color: transparent; color: #fff;
-        }
+        .day-pill.on { background: var(--primary-color, #03a9f4); border-color: transparent; color: #fff; }
         .add-btns { display: flex; gap: 6px; }
         .empty-row { font-size: 0.85rem; color: var(--secondary-text-color); padding: 10px 2px; }
       </style>
@@ -799,26 +813,31 @@ class HassClockCard extends HTMLElement {
       });
     });
 
-    root.querySelectorAll('input[data-action="set_time"]').forEach((el) => {
-      el.addEventListener("change", (ev) => {
-        const t = ev.currentTarget;
-        const [h, m] = String(t.value || "07:00").split(":").map(Number);
-        if (Number.isFinite(h) && Number.isFinite(m)) {
-          this._callService("set_alarm", {
-            entry_id: t.dataset.entry,
-            alarm_id: t.dataset.alarm,
-            hour: h,
-            minute: m,
-          });
-        }
+    const addHourEl = root.querySelector(".add-hour");
+    if (addHourEl) {
+      addHourEl.addEventListener("change", (e) => {
+        this._addHour = Number(e.target.value);
       });
-    });
+    }
+    const addMinEl = root.querySelector(".add-minute");
+    if (addMinEl) {
+      addMinEl.addEventListener("change", (e) => {
+        this._addMinute = Number(e.target.value);
+      });
+    }
+    const addLblEl = root.querySelector(".add-label");
+    if (addLblEl) {
+      addLblEl.addEventListener("input", (e) => {
+        this._addLabel = e.target.value;
+      });
+    }
 
     root.querySelectorAll("button[data-action]").forEach((btn) => {
       btn.addEventListener("click", (ev) => {
         const b = ev.currentTarget;
         const act = b.dataset.action;
         const entryId = b.dataset.entry;
+
         if (act === "snooze" || act === "dismiss" || act === "test_alarm") {
           this._callService(act, { entry_id: entryId });
         } else if (act === "skip_next") {
@@ -832,8 +851,45 @@ class HassClockCard extends HTMLElement {
             entry_id: entryId,
             alarm_id: b.dataset.alarm,
           });
+        } else if (act === "open_time") {
+          const aid = b.dataset.alarm;
+          if (this._editing && this._editing.entryId === entryId && this._editing.alarmId === aid) {
+            this._editing = null;
+          } else {
+            this._editing = {
+              entryId,
+              alarmId: aid,
+              hour: Number(b.dataset.hour) || 0,
+              minute: Number(b.dataset.minute) || 0,
+            };
+          }
+          this._render();
+        } else if (act === "step_h" && this._editing) {
+          const delta = Number(b.dataset.delta) || 0;
+          this._editing.hour = (this._editing.hour + delta + 24) % 24;
+          this._render();
+        } else if (act === "step_m" && this._editing) {
+          const delta = Number(b.dataset.delta) || 0;
+          this._editing.minute = (this._editing.minute + delta + 60) % 60;
+          this._render();
+        } else if (act === "save_time" && this._editing) {
+          const ed = this._editing;
+          this._editing = null;
+          this._callService("set_alarm", {
+            entry_id: ed.entryId,
+            alarm_id: ed.alarmId,
+            hour: ed.hour,
+            minute: ed.minute,
+          });
+          this._render();
+        } else if (act === "cancel_time") {
+          this._editing = null;
+          this._render();
         } else if (act === "open_add") {
           this._addingFor = entryId;
+          this._addHour = 7;
+          this._addMinute = 30;
+          this._addLabel = "";
           this._addDays = new Set([1, 2, 3, 4, 5]);
           this._render();
         } else if (act === "cancel_add") {
@@ -845,15 +901,12 @@ class HassClockCard extends HTMLElement {
           else this._addDays.add(d);
           this._render();
         } else if (act === "confirm_add") {
-          const timeVal = root.querySelector(".add-time")?.value || "07:30";
-          const labelVal = root.querySelector(".add-label")?.value || "";
-          const [h, m] = timeVal.split(":").map(Number);
           this._callService("create_alarm", {
             entry_id: entryId,
-            hour: Number.isFinite(h) ? h : 7,
-            minute: Number.isFinite(m) ? m : 30,
+            hour: Number.isFinite(this._addHour) ? this._addHour : 7,
+            minute: Number.isFinite(this._addMinute) ? this._addMinute : 30,
             days: Array.from(this._addDays).sort((x, y) => x - y),
-            label: labelVal.trim(),
+            label: String(this._addLabel || "").trim(),
             enabled: true,
           });
           this._addingFor = null;

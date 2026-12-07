@@ -364,7 +364,7 @@ def test_manifest_and_all_five_translations_valid_and_complete() -> None:
     strings = json.loads((base / "custom_components/hassclock/strings.json").read_text(encoding="utf-8"))
     manifest = json.loads((base / "custom_components/hassclock/manifest.json").read_text(encoding="utf-8"))
     assert manifest["domain"] == "hassclock"
-    assert manifest["version"] == "0.2.0"
+    assert manifest["version"] == "0.2.1"
     assert "hass-clock-integration" in manifest["documentation"]
 
     def _keys(d: dict[str, Any], prefix: str = "") -> set[str]:

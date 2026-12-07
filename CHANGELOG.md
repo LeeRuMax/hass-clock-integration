@@ -2,6 +2,10 @@
 
 All notable changes to **HassClock for Home Assistant** (`LeeRuMax/hass-clock-integration`) are documented here.
 
+## [0.2.1] - 2026-12-07
+### Fixed
+- **Mobile-safe time editing in `custom:hassclock-card`:** Replaced native `<input type="time">` (which fails to open in some Android Companion App WebViews) with a built-in inline time stepper (`−/+` hours & minutes + Save/Cancel) and standard `<select>` dropdowns in the **+ Add alarm** form — consistent 24-hour display across Android, iOS, desktop, and wall tablets.
+
 ## [0.2.0] - 2026-12-07
 ### Added
 - **Home Assistant Voice / Assist support:**
