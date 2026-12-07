@@ -10,7 +10,7 @@
       },
       "companion": {
         "title": "HassClock Phone Companion",
-        "description": "Creates a dedicated Home Assistant device and webhook for your HassClock Android app (works for both admin and non-admin users).",
+        "description": "Creates a dedicated Home Assistant device and native webhook for your HassClock Android app (works for both admin and non-admin users).",
         "data": {
           "name": "Device / person name",
           "person_entity": "Person entity (optional)"
@@ -18,7 +18,7 @@
       },
       "standalone": {
         "title": "Standalone Home Assistant Alarm",
-        "description": "Runs a 3-phase smart alarm (sunrise light, media fade-in, optional TTS & escalation) natively inside Home Assistant.",
+        "description": "Runs a 3-phase smart alarm (sunrise light, media fade-in, optional TTS / Assist Satellite & escalation) natively inside Home Assistant.",
         "data": {
           "name": "Alarm name",
           "alarm_time": "Alarm time",
@@ -53,13 +53,33 @@
           "frost_threshold": "Frost threshold (°C)",
           "frost_offset_minutes": "Early wake on frost (minutes)",
           "tts_entity": "TTS engine (optional morning briefing)",
-          "tts_message": "TTS message ({name}, {time})",
-          "tts_delay_seconds": "TTS delay after alarm starts (seconds)",
+          "assist_satellite": "Assist Satellite (optional voice announce)",
+          "tts_message": "Spoken message ({name}, {time})",
+          "tts_delay_seconds": "Voice delay after alarm starts (seconds)",
           "skip_condition_entity": "Skip condition entity (e.g. input_select.house_mode)",
           "skip_condition_state": "Skip when state is (comma-separated)",
           "pre_script": "Pre-alarm script",
           "main_script": "Main alarm script"
         }
+      }
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "companion": "HassClock Phone Companion (bidirectional app sync)",
+        "standalone": "Standalone Home Assistant Alarm (3-phase wake-up)"
+      }
+    },
+    "days": {
+      "options": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
       }
     }
   }

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "hassclock"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 # Modes: both work completely standalone AND complement each other bidirectionally
 MODE_COMPANION = "companion"    # Syncs bidirectionally with HassClock Android app via webhook
@@ -29,6 +29,7 @@ CONF_SNOOZE_MINUTES = "snooze_minutes"
 CONF_MAX_SNOOZES = "max_snoozes"
 CONF_ESCALATION_MINUTES = "escalation_minutes"
 CONF_TTS_ENTITY = "tts_entity"
+CONF_ASSIST_SATELLITE = "assist_satellite"
 CONF_TTS_MESSAGE = "tts_message"
 CONF_TTS_DELAY_SECONDS = "tts_delay_seconds"
 CONF_WORKDAY_ENTITY = "workday_entity"

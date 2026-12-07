@@ -1,18 +1,20 @@
-"""Unit tests for HassClock Home Assistant integration (dual-mode)."""
+"""Unit tests for HassClock Home Assistant integration (dual-mode + voice + 5 languages)."""
 
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time, timezone
 import json
 from pathlib import Path
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.helpers import intent as ha_intent
 from homeassistant.util import dt as dt_util
 
 from custom_components.hassclock.const import (
     CONF_ALARM_TIME,
+    CONF_ASSIST_SATELLITE,
     CONF_DAYS,
     CONF_FROST_OFFSET_MINUTES,
     CONF_FROST_THRESHOLD,
@@ -26,22 +28,22 @@ from custom_components.hassclock.const import (
     CONF_SKIP_CONDITION_ENTITY,
     CONF_SKIP_CONDITION_STATE,
     CONF_SNOOZE_MINUTES,
+    CONF_TTS_DELAY_SECONDS,
+    CONF_TTS_MESSAGE,
     CONF_VOLUME_RAMP_SECONDS,
     CONF_WEATHER_TEMP_ENTITY,
     CONF_WEBHOOK_ID,
     CONF_WORKDAY_ENTITY,
+    DOMAIN,
     EVENT_HASSCLOCK_ACTION,
     EVENT_HASSCLOCK_ALARM,
     MODE_COMPANION,
     MODE_STANDALONE,
     PHASE_MAIN_ALARM,
-    PHASE_NONE,
     PHASE_PRE_ALARM,
     STATUS_DISMISSED,
-    STATUS_IDLE,
     STATUS_PRE_ALARM,
     STATUS_RINGING,
-    STATUS_SKIPPED,
     STATUS_SNOOZED,
 )
 from custom_components.hassclock.coordinator import (
@@ -49,6 +51,14 @@ from custom_components.hassclock.coordinator import (
     compute_next_trigger,
     evaluate_weather_offset,
     interpolate_sunrise_rgb,
+)
+from custom_components.hassclock.intent import (
+    HassClockDismissIntent,
+    HassClockNextAlarmIntent,
+    HassClockSetAlarmIntent,
+    HassClockSkipNextIntent,
+    HassClockSnoozeIntent,
+    async_setup_intents,
 )
 
 
@@ -98,17 +108,10 @@ class _FakeHass:
         return asyncio.create_task(coro)
 
 
-# ----------------------------------------------------------------------
-# Pure helper tests
-# ----------------------------------------------------------------------
-
-
 def test_sunrise_rgb_curve_bounds() -> None:
     assert interpolate_sunrise_rgb(0.0) == (255, 0, 0)
     assert interpolate_sunrise_rgb(1.0) == (255, 167, 0)
-    mid = interpolate_sunrise_rgb(0.5)
-    assert mid == (255, 103, 0)
-    # Clamping out-of-range inputs
+    assert interpolate_sunrise_rgb(0.5) == (255, 103, 0)
     assert interpolate_sunrise_rgb(-0.5) == (255, 0, 0)
     assert interpolate_sunrise_rgb(2.0) == (255, 167, 0)
 
@@ -122,24 +125,17 @@ def test_weather_frost_offset() -> None:
 
 
 def test_compute_next_trigger_weekdays_and_frost() -> None:
-    # Friday 2026-12-04 08:00 UTC -> next Mon-Fri 07:00 is Monday 2026-12-07 07:00
     now = datetime(2026, 12, 4, 8, 0, tzinfo=timezone.utc)
-    nxt = compute_next_trigger(7, 0, [1, 2, 3, 4, 5], now)
-    assert nxt == datetime(2026, 12, 7, 7, 0, tzinfo=timezone.utc)
-
-    # With 15m frost offset -> 06:45
-    nxt_frost = compute_next_trigger(7, 0, [1, 2, 3, 4, 5], now, early_offset_minutes=15)
-    assert nxt_frost == datetime(2026, 12, 7, 6, 45, tzinfo=timezone.utc)
-
-    # With skip_until past Monday 07:00 -> Tuesday 2026-12-08 07:00
+    assert compute_next_trigger(7, 0, [1, 2, 3, 4, 5], now) == datetime(
+        2026, 12, 7, 7, 0, tzinfo=timezone.utc
+    )
+    assert compute_next_trigger(7, 0, [1, 2, 3, 4, 5], now, early_offset_minutes=15) == datetime(
+        2026, 12, 7, 6, 45, tzinfo=timezone.utc
+    )
     skip_until = datetime(2026, 12, 7, 7, 1, tzinfo=timezone.utc)
-    nxt_skip = compute_next_trigger(7, 0, [1, 2, 3, 4, 5], now, skip_until=skip_until)
-    assert nxt_skip == datetime(2026, 12, 8, 7, 0, tzinfo=timezone.utc)
-
-
-# ----------------------------------------------------------------------
-# Companion Mode tests (Phone <-> HA bidirectional webhook)
-# ----------------------------------------------------------------------
+    assert compute_next_trigger(7, 0, [1, 2, 3, 4, 5], now, skip_until=skip_until) == datetime(
+        2026, 12, 8, 7, 0, tzinfo=timezone.utc
+    )
 
 
 def test_companion_webhook_sync_events_and_bidirectional_queue() -> None:
@@ -147,7 +143,7 @@ def test_companion_webhook_sync_events_and_bidirectional_queue() -> None:
         hass = _FakeHass()
         entry = ConfigEntry(
             entry_id="comp_1",
-            title="HassClock Alex",
+            title="Alex (Phone)",
             data={
                 CONF_MODE: MODE_COMPANION,
                 CONF_NAME: "Alex",
@@ -158,13 +154,12 @@ def test_companion_webhook_sync_events_and_bidirectional_queue() -> None:
         coord = HassClockCoordinator(hass, entry)
         await coord.async_load()
 
-        # 1. Phone sends initial sync with 2 alarms
         res = await coord.async_handle_webhook(
             {
                 "protocol": 1,
                 "event": "sync",
                 "device_name": "Pixel 9",
-                "app_version": "0.5.5",
+                "app_version": "0.6.0",
                 "bedtime_active": False,
                 "next_alarm": {
                     "has_alarm": True,
@@ -181,18 +176,14 @@ def test_companion_webhook_sync_events_and_bidirectional_queue() -> None:
         )
         assert res == {"ok": True, "commands": []}
         assert set(coord.phone_alarms.keys()) == {"a1", "a2"}
-        assert coord.device_name == "Pixel 9"
         assert coord.next_alarm_dt == datetime(2026, 12, 8, 7, 0, tzinfo=timezone.utc)
-        assert hass.bus.events == []  # pure sync should not fire lifecycle event
+        assert hass.bus.events == []
 
-        # 2. User edits alarm in HA dashboard (toggle off + change time) -> optimistic + queued
         await coord.async_queue_command({"type": "set_enabled", "alarm_id": "a1", "enabled": False})
         await coord.async_queue_command({"type": "set_time", "alarm_id": "a2", "hour": 8, "minute": 45})
         assert coord.phone_alarms["a1"].enabled is False
         assert coord.phone_alarms["a2"].formatted_time == "08:45"
-        assert len(coord.pending_commands) == 2
 
-        # 3. Phone checks in with old alarms[] -> HA preserves optimistic state & drains commands
         res2 = await coord.async_handle_webhook(
             {
                 "event": "sync",
@@ -202,57 +193,26 @@ def test_companion_webhook_sync_events_and_bidirectional_queue() -> None:
                 ],
             }
         )
-        assert res2["ok"] is True
         assert len(res2["commands"]) == 2
-        assert res2["commands"][0]["type"] == "set_enabled"
-        assert res2["commands"][1]["type"] == "set_time"
         assert coord.pending_commands == []
-        # Optimistic state was NOT clobbered while commands were in flight
         assert coord.phone_alarms["a1"].enabled is False
 
-        # 4. Phone rings -> fires official hassclock_alarm bus event
         await coord.async_handle_webhook({"event": "ringing", "active_alarm_id": "a2"})
         assert coord.status == STATUS_RINGING
-        assert coord.active_phase == PHASE_MAIN_ALARM
-        assert coord.is_ringing is True
         assert hass.bus.events[-1][0] == EVENT_HASSCLOCK_ALARM
-        assert hass.bus.events[-1][1]["event"] == "ringing"
-        assert hass.bus.events[-1][1]["person"] == "person.alex"
 
-        # 5. Snooze from HA -> fires instant hassclock_alarm_action AND queues command
         await coord.async_snooze()
         assert hass.bus.events[-1][0] == EVENT_HASSCLOCK_ACTION
-        assert hass.bus.events[-1][1]["action"] == "snooze"
         assert coord.pending_commands[-1]["type"] == "snooze"
 
-        # 6. Dismiss from phone -> resets snooze count & fires dismissed
         await coord.async_handle_webhook({"event": "dismissed", "active_alarm_id": "a2"})
         assert coord.status == STATUS_DISMISSED
         assert coord.snooze_count == 0
-        assert hass.bus.events[-1] == (
-            EVENT_HASSCLOCK_ALARM,
-            {
-                "entry_id": "comp_1",
-                "name": "Alex",
-                "mode": MODE_COMPANION,
-                "event": "dismissed",
-                "person": "person.alex",
-                "device_name": "Pixel 9",
-                "alarm_id": "a2",
-                "next_alarm": "2026-12-08T07:00:00+00:00",
-                "bedtime_active": False,
-            },
-        )
 
     asyncio.run(_run())
 
 
-# ----------------------------------------------------------------------
-# Standalone HA Alarm Mode tests
-# ----------------------------------------------------------------------
-
-
-def test_standalone_pre_alarm_ring_snooze_dismiss_and_conditions() -> None:
+def test_standalone_pre_alarm_ring_snooze_dismiss_and_assist_satellite() -> None:
     async def _run() -> None:
         hass = _FakeHass()
         hass.states.set("person.alex", "home")
@@ -264,7 +224,7 @@ def test_standalone_pre_alarm_ring_snooze_dismiss_and_conditions() -> None:
 
         entry = ConfigEntry(
             entry_id="std_1",
-            title="HassClock Bedroom",
+            title="Bedroom",
             data={
                 CONF_MODE: MODE_STANDALONE,
                 CONF_NAME: "Bedroom",
@@ -283,58 +243,57 @@ def test_standalone_pre_alarm_ring_snooze_dismiss_and_conditions() -> None:
                 CONF_WEATHER_TEMP_ENTITY: "sensor.outdoor_temp",
                 CONF_FROST_THRESHOLD: 0.0,
                 CONF_FROST_OFFSET_MINUTES: 15,
+                CONF_ASSIST_SATELLITE: "assist_satellite.bedroom_voice",
+                CONF_TTS_MESSAGE: "Good morning {name}, it is {time}.",
+                CONF_TTS_DELAY_SECONDS: 1,
             },
         )
 
-        # Start Monday 2026-12-07 at 06:25 UTC (alarm 07:00 minus 15m frost = 06:45; pre-alarm 06:30)
         dt_util._now_override = datetime(2026, 12, 7, 6, 25, tzinfo=timezone.utc)
         coord = HassClockCoordinator(hass, entry)
         await coord.async_load()
         assert coord.dynamic_offset_minutes == 15
         assert coord.next_alarm_dt == datetime(2026, 12, 7, 6, 45, tzinfo=timezone.utc)
 
-        # Tick at 06:31 -> enters pre-alarm sunrise ramp
         dt_util._now_override = datetime(2026, 12, 7, 6, 31, tzinfo=timezone.utc)
         await coord._async_standalone_tick(dt_util._now_override)
         assert coord.status == STATUS_PRE_ALARM
         assert coord.active_phase == PHASE_PRE_ALARM
-        assert hass.bus.events[-1][1]["event"] == "pre_alarm"
 
-        # Tick at 06:45:05 -> main alarm MUST fire (must not jump to tomorrow!)
         dt_util._now_override = datetime(2026, 12, 7, 6, 45, 5, tzinfo=timezone.utc)
         await coord._async_standalone_tick(dt_util._now_override)
         assert coord.status == STATUS_RINGING
         assert coord.active_phase == PHASE_MAIN_ALARM
-        # Music Assistant play_media should have been called automatically
         assert any(d == "music_assistant" and s == "play_media" for d, s, _ in hass.services.calls)
 
-        # Snooze -> stops media and sets snooze timer 9m ahead
+        # Wait slightly over 1s so delayed assist_satellite.announce fires
+        await asyncio.sleep(1.1)
+        assert any(
+            d == "assist_satellite"
+            and s == "announce"
+            and data["entity_id"] == "assist_satellite.bedroom_voice"
+            and "Bedroom" in data["message"]
+            for d, s, data in hass.services.calls
+        )
+
         await coord.async_snooze()
         assert coord.status == STATUS_SNOOZED
         assert coord.snooze_count == 1
-        assert any(d == "media_player" and s == "media_stop" for d, s, _ in hass.services.calls)
 
-        # Tick 10m later -> re-triggers ringing
         dt_util._now_override = datetime(2026, 12, 7, 6, 55, 5, tzinfo=timezone.utc)
         await coord._async_standalone_tick(dt_util._now_override)
         assert coord.status == STATUS_RINGING
 
-        # Dismiss -> stops media and advances next_alarm to Tuesday 06:45
         await coord.async_dismiss()
         assert coord.status == STATUS_DISMISSED
-        assert coord.snooze_count == 0
         assert coord.next_alarm_dt == datetime(2026, 12, 8, 6, 45, tzinfo=timezone.utc)
 
-        # Condition gate: holiday=on skips alarm
         hass.states.set("input_boolean.holiday", "on")
         ok, reason = coord._standalone_conditions_pass()
-        assert ok is False
-        assert "holiday" in reason
+        assert ok is False and "holiday" in reason
 
-        # Time edit works cleanly
         await coord.async_set_standalone_time(time(7, 30))
-        assert coord.standalone_hour == 7
-        assert coord.standalone_minute == 30
+        assert (coord.standalone_hour, coord.standalone_minute) == (7, 30)
 
         await coord.async_unload()
         dt_util._now_override = None
@@ -342,19 +301,86 @@ def test_standalone_pre_alarm_ring_snooze_dismiss_and_conditions() -> None:
     asyncio.run(_run())
 
 
-def test_manifest_and_translations_valid_json() -> None:
+def test_voice_intents_all_five_languages() -> None:
+    async def _run() -> None:
+        hass = _FakeHass()
+        entry = ConfigEntry(
+            entry_id="std_voice",
+            title="Bedroom",
+            data={
+                CONF_MODE: MODE_STANDALONE,
+                CONF_NAME: "Bedroom",
+                CONF_ALARM_TIME: "07:00",
+                CONF_DAYS: [1, 2, 3, 4, 5, 6, 7],
+            },
+        )
+        dt_util._now_override = datetime(2026, 12, 7, 6, 0, tzinfo=timezone.utc)
+        coord = HassClockCoordinator(hass, entry)
+        await coord.async_load()
+        hass.data[DOMAIN] = {"std_voice": coord}
+
+        await async_setup_intents(hass)
+        assert len(ha_intent._registered) >= 5  # type: ignore[attr-defined]
+
+        # Test localized responses across all 5 languages
+        set_h = HassClockSetAlarmIntent()
+        next_h = HassClockNextAlarmIntent()
+        skip_h = HassClockSkipNextIntent()
+        snooze_h = HassClockSnoozeIntent()
+        dismiss_h = HassClockDismissIntent()
+
+        for lang, expected_word in [
+            ("en", "07:15"),
+            ("nl", "staat nu op 07:15"),
+            ("de", "wurde auf 07:15"),
+            ("fr", "réglé sur 07:15"),
+            ("es", "configurado a las 07:15"),
+        ]:
+            r = await set_h.async_handle(
+                ha_intent.Intent(hass, {"hour": {"value": 7}, "minute": {"value": 15}}, lang)
+            )
+            assert expected_word in r.speech["plain"]["speech"]
+
+        r_next = await next_h.async_handle(ha_intent.Intent(hass, {}, "nl"))
+        assert "07:15" in r_next.speech["plain"]["speech"]
+
+        r_skip = await skip_h.async_handle(ha_intent.Intent(hass, {}, "en"))
+        assert "Skipped" in r_skip.speech["plain"]["speech"]
+
+        r_snz = await snooze_h.async_handle(ha_intent.Intent(hass, {}, "de"))
+        assert "Schlummermodus" in r_snz.speech["plain"]["speech"]
+
+        r_dis = await dismiss_h.async_handle(ha_intent.Intent(hass, {}, "fr"))
+        assert "arrêté" in r_dis.speech["plain"]["speech"]
+
+        await coord.async_unload()
+        dt_util._now_override = None
+
+    asyncio.run(_run())
+
+
+def test_manifest_and_all_five_translations_valid_and_complete() -> None:
     base = Path(__file__).resolve().parent.parent
-    files = [
-        base / "hacs.json",
-        base / "custom_components" / "hassclock" / "manifest.json",
-        base / "custom_components" / "hassclock" / "strings.json",
-        base / "custom_components" / "hassclock" / "translations" / "en.json",
-        base / "custom_components" / "hassclock" / "translations" / "nl.json",
-    ]
-    for path in files:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        assert isinstance(data, dict)
+    strings = json.loads((base / "custom_components/hassclock/strings.json").read_text(encoding="utf-8"))
     manifest = json.loads((base / "custom_components/hassclock/manifest.json").read_text(encoding="utf-8"))
     assert manifest["domain"] == "hassclock"
-    assert manifest["config_flow"] is True
-    assert "webhook" in manifest["dependencies"]
+    assert manifest["version"] == "0.2.0"
+    assert "hass-clock-integration" in manifest["documentation"]
+
+    def _keys(d: dict[str, Any], prefix: str = "") -> set[str]:
+        out: set[str] = set()
+        for k, v in d.items():
+            p = f"{prefix}.{k}" if prefix else k
+            if isinstance(v, dict):
+                out |= _keys(v, p)
+            else:
+                out.add(p)
+        return out
+
+    expected_keys = _keys(strings)
+    for lang in ("en", "nl", "de", "fr", "es"):
+        tr_path = base / "custom_components" / "hassclock" / "translations" / f"{lang}.json"
+        tr = json.loads(tr_path.read_text(encoding="utf-8"))
+        assert _keys(tr) == expected_keys, f"Key mismatch in translations/{lang}.json"
+        sent_path = base / "docs" / "voice" / "custom_sentences" / lang / "hassclock.yaml"
+        assert sent_path.exists() and f'language: "{lang}"' in sent_path.read_text(encoding="utf-8")

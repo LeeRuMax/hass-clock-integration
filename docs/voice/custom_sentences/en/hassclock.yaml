@@ -1,0 +1,41 @@
+language: "en"
+intents:
+  HassClockSetAlarm:
+    data:
+      - sentences:
+          - "(set|create|add) [my|an|a] [hassclock] alarm (for|at) {hour}[:{minute}]"
+          - "(set|create|add) {name}'s alarm (for|at) {hour}[:{minute}]"
+          - "wake me [up] at {hour}[:{minute}]"
+  HassClockNextAlarm:
+    data:
+      - sentences:
+          - "when is [my|the] next [hassclock] alarm"
+          - "what time is [my|the] next alarm"
+          - "when is {name}'s next alarm"
+  HassClockSnooze:
+    data:
+      - sentences:
+          - "snooze [my|the] [hassclock] alarm"
+          - "snooze {name}'s alarm"
+  HassClockDismiss:
+    data:
+      - sentences:
+          - "(stop|dismiss|turn off|cancel) [my|the] [hassclock] alarm"
+          - "(stop|dismiss|turn off) {name}'s alarm"
+  HassClockSkipNext:
+    data:
+      - sentences:
+          - "skip [my|the] next [hassclock] alarm"
+          - "skip tomorrow's alarm"
+          - "skip {name}'s next alarm"
+lists:
+  hour:
+    range:
+      from: 0
+      to: 23
+  minute:
+    range:
+      from: 0
+      to: 59
+  name:
+    wildcard: true

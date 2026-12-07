@@ -1,0 +1,86 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HassClock hinzufügen",
+        "description": "Wähle, ob du ein HassClock Android-Smartphone verbinden (bidirektionale Synchronisation) oder einen eigenständigen Home Assistant Smart-Wecker erstellen möchtest.",
+        "data": {
+          "mode": "Modus"
+        }
+      },
+      "companion": {
+        "title": "HassClock Smartphone-Begleiter",
+        "description": "Erstellt ein eigenes Home Assistant-Gerät und einen nativen Webhook für deine HassClock Android-App (funktioniert für Admin- und Nicht-Admin-Benutzer).",
+        "data": {
+          "name": "Geräte- / Personenname",
+          "person_entity": "Personen-Entität (optional)"
+        }
+      },
+      "standalone": {
+        "title": "Eigenständiger Home Assistant-Wecker",
+        "description": "Führt einen 3-Phasen-Wecker (Sonnenaufgangslicht, sanftes Einblenden von Musik, optionales TTS / Assist Satellite & Eskalation) direkt in Home Assistant aus.",
+        "data": {
+          "name": "Weckername",
+          "alarm_time": "Weckzeit",
+          "days": "Wiederholungstage",
+          "lights": "Aufwachlichter",
+          "pre_alarm_minutes": "Sonnenaufgangsdauer (Minuten)",
+          "media_player": "Lautsprecher (media_player)",
+          "media_uri": "Medien-URI (Playlist / Radio / Spotify)",
+          "target_volume": "Ziellautstärke",
+          "person_entity": "Nur klingeln, wenn Person zu Hause ist",
+          "workday_entity": "Arbeitstag-Sensor (optional)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HassClock-Optionen",
+        "data": {
+          "person_entity": "Personen-Entität",
+          "lights": "Aufwachlichter",
+          "pre_alarm_minutes": "Sonnenaufgangsdauer (Minuten)",
+          "media_player": "Lautsprecher (media_player)",
+          "media_uri": "Medien-URI",
+          "target_volume": "Ziellautstärke",
+          "volume_ramp_seconds": "Lautstärkeanstieg (Sekunden)",
+          "snooze_minutes": "Schlummerdauer (Minuten)",
+          "max_snoozes": "Max. Schlummern (0 = unbegrenzt)",
+          "escalation_minutes": "Eskalation nach (Minuten, 0 = aus)",
+          "weather_temp_entity": "Außentemperatursensor (Frühwecken bei Frost)",
+          "frost_threshold": "Frostschwelle (°C)",
+          "frost_offset_minutes": "Minuten früher bei Frost",
+          "tts_entity": "TTS-Engine (optionale Morgenansage)",
+          "assist_satellite": "Assist Satellite (optionale Sprachansage)",
+          "tts_message": "Gesprochene Nachricht ({name}, {time})",
+          "tts_delay_seconds": "Verzögerung der Ansage (Sekunden)",
+          "skip_condition_entity": "Überspringen-Entität (z. B. input_select.house_mode)",
+          "skip_condition_state": "Überspringen bei Zustand (kommagetrennt)",
+          "pre_script": "Vor-Alarm-Skript",
+          "main_script": "Hauptalarm-Skript"
+        }
+      }
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "companion": "HassClock Smartphone-Begleiter (bidirektional)",
+        "standalone": "Eigenständiger Home Assistant-Wecker (3-Phasen)"
+      }
+    },
+    "days": {
+      "options": {
+        "1": "Montag",
+        "2": "Dienstag",
+        "3": "Mittwoch",
+        "4": "Donnerstag",
+        "5": "Freitag",
+        "6": "Samstag",
+        "7": "Sonntag"
+      }
+    }
+  }
+}

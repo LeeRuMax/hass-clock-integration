@@ -1,0 +1,86 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ajouter HassClock",
+        "description": "Choisissez de connecter un téléphone Android HassClock (synchronisation bidirectionnelle) ou de créer un réveil intelligent autonome dans Home Assistant.",
+        "data": {
+          "mode": "Mode"
+        }
+      },
+      "companion": {
+        "title": "Compagnon téléphone HassClock",
+        "description": "Crée un appareil Home Assistant dédié et un webhook natif pour votre application Android HassClock (fonctionne pour les utilisateurs administrateurs et non-administrateurs).",
+        "data": {
+          "name": "Nom de l'appareil / de la personne",
+          "person_entity": "Entité personne (optionnel)"
+        }
+      },
+      "standalone": {
+        "title": "Réveil Home Assistant autonome",
+        "description": "Exécute un réveil intelligent en 3 phases (simulateur d'aube, fondu musical, TTS / Assist Satellite et escalade en option) nativement dans Home Assistant.",
+        "data": {
+          "name": "Nom du réveil",
+          "alarm_time": "Heure du réveil",
+          "days": "Jours de répétition",
+          "lights": "Lumières d'éveil",
+          "pre_alarm_minutes": "Durée de l'aube (minutes)",
+          "media_player": "Enceinte (media_player)",
+          "media_uri": "URI média (playlist / radio / Spotify)",
+          "target_volume": "Volume cible",
+          "person_entity": "Sonner uniquement si la personne est à la maison",
+          "workday_entity": "Capteur jour ouvré (optionnel)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options HassClock",
+        "data": {
+          "person_entity": "Entité personne",
+          "lights": "Lumières d'éveil",
+          "pre_alarm_minutes": "Durée de l'aube (minutes)",
+          "media_player": "Enceinte (media_player)",
+          "media_uri": "URI média",
+          "target_volume": "Volume cible",
+          "volume_ramp_seconds": "Montée du volume (secondes)",
+          "snooze_minutes": "Durée de répétition (minutes)",
+          "max_snoozes": "Répétitions max. (0 = illimité)",
+          "escalation_minutes": "Escalade après (minutes, 0 = désactivé)",
+          "weather_temp_entity": "Capteur de température extérieure (gel)",
+          "frost_threshold": "Seuil de gel (°C)",
+          "frost_offset_minutes": "Minutes plus tôt en cas de gel",
+          "tts_entity": "Moteur TTS (briefing matinal optionnel)",
+          "assist_satellite": "Assist Satellite (annonce vocale optionnelle)",
+          "tts_message": "Message vocal ({name}, {time})",
+          "tts_delay_seconds": "Délai du message vocal (secondes)",
+          "skip_condition_entity": "Entité d'ignorance (ex. input_select.house_mode)",
+          "skip_condition_state": "Ignorer si l'état est (séparé par des virgules)",
+          "pre_script": "Script de pré-alarme",
+          "main_script": "Script d'alarme principale"
+        }
+      }
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "companion": "Compagnon téléphone HassClock (bidirectionnel)",
+        "standalone": "Réveil Home Assistant autonome (3 phases)"
+      }
+    },
+    "days": {
+      "options": {
+        "1": "Lundi",
+        "2": "Mardi",
+        "3": "Mercredi",
+        "4": "Jeudi",
+        "5": "Vendredi",
+        "6": "Samedi",
+        "7": "Dimanche"
+      }
+    }
+  }
+}

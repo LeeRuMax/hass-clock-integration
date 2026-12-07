@@ -1,0 +1,39 @@
+language: "de"
+intents:
+  HassClockSetAlarm:
+    data:
+      - sentences:
+          - "(stelle|setze) [meinen|einen] [hassclock] wecker auf {hour} [uhr] [{minute}]"
+          - "wecke mich um {hour} [uhr] [{minute}]"
+          - "(stelle|setze) den wecker für {name} auf {hour} [uhr] [{minute}]"
+  HassClockNextAlarm:
+    data:
+      - sentences:
+          - "wann (klingelt|geht) [mein|der] nächster [hassclock] wecker"
+          - "wann klingelt der nächste wecker für {name}"
+  HassClockSnooze:
+    data:
+      - sentences:
+          - "(schlummere|snooze) [meinen|den] [hassclock] wecker"
+          - "wecker schlummern"
+  HassClockDismiss:
+    data:
+      - sentences:
+          - "(schalte|mache|stoppe) [meinen|den] [hassclock] wecker aus"
+          - "wecker (aus|stoppen|ausschalten)"
+  HassClockSkipNext:
+    data:
+      - sentences:
+          - "überspringe [meinen|den] nächsten [hassclock] wecker"
+          - "nächsten wecker überspringen"
+lists:
+  hour:
+    range:
+      from: 0
+      to: 23
+  minute:
+    range:
+      from: 0
+      to: 59
+  name:
+    wildcard: true

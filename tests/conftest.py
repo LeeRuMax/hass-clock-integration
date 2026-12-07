@@ -30,6 +30,9 @@ def _ensure_stubs() -> None:
         vol.Schema = lambda s: s  # type: ignore[attr-defined]
         vol.Optional = lambda k, default=None: k  # type: ignore[attr-defined]
         vol.Required = lambda k, default=None: k  # type: ignore[attr-defined]
+        vol.All = lambda *a: a  # type: ignore[attr-defined]
+        vol.Coerce = lambda t: t  # type: ignore[attr-defined]
+        vol.Range = lambda **kw: kw  # type: ignore[attr-defined]
         sys.modules["voluptuous"] = vol
 
     if "homeassistant" in sys.modules:
@@ -88,11 +91,46 @@ def _ensure_stubs() -> None:
     cv.string = str  # type: ignore[attr-defined]
     dev_reg = types.ModuleType("homeassistant.helpers.device_registry")
     dev_reg.DeviceInfo = dict  # type: ignore[attr-defined]
+
+    intent_mod = types.ModuleType("homeassistant.helpers.intent")
+
+    class _IntentResponse:
+        def __init__(self, language: str = "en") -> None:
+            self.language = language
+            self.speech: dict[str, Any] = {}
+
+        def async_set_speech(self, text: str) -> None:
+            self.speech = {"plain": {"speech": text}}
+
+    class _Intent:
+        def __init__(self, hass: Any, slots: dict[str, Any], language: str = "en") -> None:
+            self.hass = hass
+            self.slots = slots
+            self.language = language
+
+        def create_response(self) -> _IntentResponse:
+            return _IntentResponse(self.language)
+
+    class _IntentHandler:
+        intent_type: str = ""
+        slot_schema: dict[str, Any] = {}
+
+        def async_validate_slots(self, slots: dict[str, Any]) -> dict[str, Any]:
+            return slots
+
+    intent_mod._registered = []  # type: ignore[attr-defined]
+    intent_mod.async_register = lambda hass, handler: intent_mod._registered.append(handler)  # type: ignore[attr-defined]
+    intent_mod.Intent = _Intent  # type: ignore[attr-defined]
+    intent_mod.IntentResponse = _IntentResponse  # type: ignore[attr-defined]
+    intent_mod.IntentHandler = _IntentHandler  # type: ignore[attr-defined]
+
     helpers.config_validation = cv  # type: ignore[attr-defined]
     helpers.device_registry = dev_reg  # type: ignore[attr-defined]
+    helpers.intent = intent_mod  # type: ignore[attr-defined]
     sys.modules["homeassistant.helpers"] = helpers
     sys.modules["homeassistant.helpers.config_validation"] = cv
     sys.modules["homeassistant.helpers.device_registry"] = dev_reg
+    sys.modules["homeassistant.helpers.intent"] = intent_mod
 
     # homeassistant.helpers.event
     ev = types.ModuleType("homeassistant.helpers.event")
@@ -139,6 +177,7 @@ def _ensure_stubs() -> None:
 
     dt_mod.now = _now  # type: ignore[attr-defined]
     dt_mod.parse_datetime = _parse_datetime  # type: ignore[attr-defined]
+    dt_mod.as_local = lambda dt: dt  # type: ignore[attr-defined]
     util.dt = dt_mod  # type: ignore[attr-defined]
     sys.modules["homeassistant.util"] = util
     sys.modules["homeassistant.util.dt"] = dt_mod

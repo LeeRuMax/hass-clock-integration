@@ -3,30 +3,30 @@
     "step": {
       "user": {
         "title": "HassClock toevoegen",
-        "description": "Kies of je een HassClock Android-telefoon wilt koppelen (tweerichtingssync) of een zelfstandige Home Assistant-wekker wilt aanmaken.",
+        "description": "Kies of je een HassClock Android-telefoon wilt koppelen (tweerichtings-sync) of een zelfstandige slimme Home Assistant-wekker wilt aanmaken.",
         "data": {
           "mode": "Modus"
         }
       },
       "companion": {
         "title": "HassClock Telefoon-koppeling",
-        "description": "Maakt een eigen Home Assistant-apparaat en webhook aan voor de HassClock Android-app (werkt voor zowel admin als gewone gebruikers).",
+        "description": "Maakt een eigen Home Assistant-apparaat en native webhook aan voor je HassClock Android-app (werkt voor zowel admin- als niet-admin gebruikers).",
         "data": {
           "name": "Naam apparaat / persoon",
-          "person_entity": "Persoon (optioneel)"
+          "person_entity": "Persoon-entiteit (optioneel)"
         }
       },
       "standalone": {
         "title": "Zelfstandige Home Assistant-wekker",
-        "description": "Draait een 3-fase slimme wekker (zonsopgang, audio fade-in, optionele TTS en escalatie) volledig in Home Assistant.",
+        "description": "Draait een 3-fase slimme wekker (zonsopgang-licht, zachte muziek-fade, optionele TTS / Assist Satellite en escalatie) volledig in Home Assistant.",
         "data": {
-          "name": "Naam wekker",
+          "name": "Naam van wekker",
           "alarm_time": "Wekkertijd",
           "days": "Herhaaldagen",
           "lights": "Wake-up lampen",
           "pre_alarm_minutes": "Duur zonsopgang (minuten)",
           "media_player": "Speaker (media_player)",
-          "media_uri": "Media-URI (playlist / radio / Spotify)",
+          "media_uri": "Media-URI (afspeellijst / radio / Spotify)",
           "target_volume": "Doelvolume",
           "person_entity": "Alleen afgaan als persoon thuis is",
           "workday_entity": "Werkdag-sensor (optioneel)"
@@ -39,7 +39,7 @@
       "init": {
         "title": "HassClock-opties",
         "data": {
-          "person_entity": "Persoon",
+          "person_entity": "Persoon-entiteit",
           "lights": "Wake-up lampen",
           "pre_alarm_minutes": "Duur zonsopgang (minuten)",
           "media_player": "Speaker (media_player)",
@@ -49,17 +49,37 @@
           "snooze_minutes": "Sluimerduur (minuten)",
           "max_snoozes": "Max. keer sluimeren (0 = onbeperkt)",
           "escalation_minutes": "Escalatie na (minuten, 0 = uit)",
-          "weather_temp_entity": "Buitentemperatuur-sensor (vorst eerder wekken)",
+          "weather_temp_entity": "Buitentemperatuursensor (vroeger bij vorst)",
           "frost_threshold": "Vorstdrempel (°C)",
-          "frost_offset_minutes": "Eerder wekken bij vorst (minuten)",
+          "frost_offset_minutes": "Minuten vroeger bij vorst",
           "tts_entity": "TTS-stem (optionele ochtendmelding)",
-          "tts_message": "TTS-bericht ({name}, {time})",
-          "tts_delay_seconds": "TTS-vertraging na start wekker (seconden)",
-          "skip_condition_entity": "Overslaan-conditie entity",
-          "skip_condition_state": "Overslaan bij waarde (kommagescheiden)",
-          "pre_script": "Voor-alarm script",
-          "main_script": "Hoofd-alarm script"
+          "assist_satellite": "Assist Satellite (optionele spraakomroep)",
+          "tts_message": "Gesproken bericht ({name}, {time})",
+          "tts_delay_seconds": "Vertraging spraakbericht (seconden)",
+          "skip_condition_entity": "Overslaan-entiteit (bijv. input_select.huisstand)",
+          "skip_condition_state": "Overslaan bij waarde (komma-gescheiden)",
+          "pre_script": "Pre-alarm script",
+          "main_script": "Hoofdwekker script"
         }
+      }
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "companion": "HassClock Telefoon-koppeling (tweerichtings-sync)",
+        "standalone": "Zelfstandige Home Assistant-wekker (3-fase wekken)"
+      }
+    },
+    "days": {
+      "options": {
+        "1": "Maandag",
+        "2": "Dinsdag",
+        "3": "Woensdag",
+        "4": "Donderdag",
+        "5": "Vrijdag",
+        "6": "Zaterdag",
+        "7": "Zondag"
       }
     }
   }

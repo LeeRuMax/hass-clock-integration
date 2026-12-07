@@ -1,0 +1,42 @@
+language: "nl"
+intents:
+  HassClockSetAlarm:
+    data:
+      - sentences:
+          - "(zet|maak) [mijn|een] [hassclock] wekker (op|om) {hour} [uur] [{minute}]"
+          - "(zet|maak) de wekker van {name} (op|om) {hour} [uur] [{minute}]"
+          - "maak mij wakker om {hour} [uur] [{minute}]"
+  HassClockNextAlarm:
+    data:
+      - sentences:
+          - "(hoe laat|wanneer) gaat [mijn|de] volgende [hassclock] wekker"
+          - "(hoe laat|wanneer) staat [mijn|de] wekker"
+          - "(hoe laat|wanneer) gaat de volgende wekker van {name}"
+  HassClockSnooze:
+    data:
+      - sentences:
+          - "(sluimer|snooze) [mijn|de] [hassclock] wekker"
+          - "(sluimer|snooze) de wekker van {name}"
+  HassClockDismiss:
+    data:
+      - sentences:
+          - "(zet|doe|stop) [mijn|de] [hassclock] wekker uit"
+          - "stop [mijn|de] wekker"
+          - "(zet|stop) de wekker van {name} uit"
+  HassClockSkipNext:
+    data:
+      - sentences:
+          - "sla [mijn|de] volgende [hassclock] wekker over"
+          - "sla de wekker van morgen over"
+          - "sla de volgende wekker van {name} over"
+lists:
+  hour:
+    range:
+      from: 0
+      to: 23
+  minute:
+    range:
+      from: 0
+      to: 59
+  name:
+    wildcard: true

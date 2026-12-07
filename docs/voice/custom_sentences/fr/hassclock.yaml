@@ -1,0 +1,39 @@
+language: "fr"
+intents:
+  HassClockSetAlarm:
+    data:
+      - sentences:
+          - "(règle|mets|crée) [mon|un] réveil [hassclock] à {hour} [heure|heures] [{minute}]"
+          - "réveille-moi à {hour} [heure|heures] [{minute}]"
+          - "(règle|mets) le réveil de {name} à {hour} [heure|heures] [{minute}]"
+  HassClockNextAlarm:
+    data:
+      - sentences:
+          - "(quand|à quelle heure) est [mon|le] prochain réveil [hassclock]"
+          - "(quand|à quelle heure) est le prochain réveil de {name}"
+  HassClockSnooze:
+    data:
+      - sentences:
+          - "(répète|reporte|snooze) [mon|le] réveil [hassclock]"
+          - "répéter le réveil"
+  HassClockDismiss:
+    data:
+      - sentences:
+          - "(arrête|éteins|coupe) [mon|le] réveil [hassclock]"
+          - "arrêter le réveil"
+  HassClockSkipNext:
+    data:
+      - sentences:
+          - "(ignore|passe|saute) [mon|le] prochain réveil [hassclock]"
+          - "ignorer le prochain réveil"
+lists:
+  hour:
+    range:
+      from: 0
+      to: 23
+  minute:
+    range:
+      from: 0
+      to: 59
+  name:
+    wildcard: true

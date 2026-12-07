@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ALARM_TIME,
+    CONF_ASSIST_SATELLITE,
     CONF_DAYS,
     CONF_ESCALATION_MINUTES,
     CONF_FROST_OFFSET_MINUTES,
@@ -741,14 +742,15 @@ class HassClockCoordinator:
                     )
                 )
 
-        # Optional delayed TTS briefing
+        # Optional delayed TTS or Assist Satellite voice announcement
         tts_ent = str(self._cfg(CONF_TTS_ENTITY, "") or "").strip()
+        assist_sat = str(self._cfg(CONF_ASSIST_SATELLITE, "") or "").strip()
         tts_msg = str(self._cfg(CONF_TTS_MESSAGE, "") or "").strip()
-        if tts_ent and tts_msg and player and not is_test:
+        if tts_msg and not is_test and (assist_sat or (tts_ent and player)):
             delay_s = int(self._cfg(CONF_TTS_DELAY_SECONDS, 15) or 15)
             self._track_task(
                 self.hass.async_create_task(
-                    self._async_delayed_tts(tts_ent, player, tts_msg, delay_s)
+                    self._async_delayed_tts(tts_ent, player, tts_msg, delay_s, assist_sat)
                 )
             )
 
@@ -774,18 +776,31 @@ class HassClockCoordinator:
             )
 
     async def _async_delayed_tts(
-        self, tts_entity: str, player: str, template: str, delay_s: int
+        self,
+        tts_entity: str,
+        player: str,
+        template: str,
+        delay_s: int,
+        assist_satellite: str = "",
     ) -> None:
         await asyncio.sleep(max(1, delay_s))
         if self.status != STATUS_RINGING:
             return
         now_str = dt_util.now().strftime("%H:%M")
         rendered = template.replace("{name}", self.name).replace("{time}", now_str)
-        await self.hass.services.async_call(
-            "tts",
-            "speak",
-            {"entity_id": tts_entity, "media_player_entity_id": player, "message": rendered},
-        )
+        if assist_satellite:
+            await self.hass.services.async_call(
+                "assist_satellite",
+                "announce",
+                {"entity_id": assist_satellite, "message": rendered},
+            )
+            return
+        if tts_entity and player:
+            await self.hass.services.async_call(
+                "tts",
+                "speak",
+                {"entity_id": tts_entity, "media_player_entity_id": player, "message": rendered},
+            )
 
     async def _async_escalation(self, delay_min: int) -> None:
         await asyncio.sleep(delay_min * 60)

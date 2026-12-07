@@ -13,6 +13,7 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_ALARM_TIME,
+    CONF_ASSIST_SATELLITE,
     CONF_DAYS,
     CONF_ESCALATION_MINUTES,
     CONF_FROST_OFFSET_MINUTES,
@@ -66,17 +67,9 @@ class HassClockConfigFlow(ConfigFlow, domain=DOMAIN):
             {
                 vol.Required(CONF_MODE, default=MODE_COMPANION): selector.SelectSelector(
                     selector.SelectSelectorConfig(
-                        options=[
-                            selector.SelectOptionDict(
-                                value=MODE_COMPANION,
-                                label="HassClock Phone Companion (bidirectional app sync)",
-                            ),
-                            selector.SelectOptionDict(
-                                value=MODE_STANDALONE,
-                                label="Standalone Home Assistant Alarm (3-phase wake-up)",
-                            ),
-                        ],
+                        options=[MODE_COMPANION, MODE_STANDALONE],
                         mode=selector.SelectSelectorMode.LIST,
+                        translation_key="mode",
                     )
                 )
             }
@@ -149,17 +142,10 @@ class HassClockConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_DAYS, default=["1", "2", "3", "4", "5"]
                 ): selector.SelectSelector(
                     selector.SelectSelectorConfig(
-                        options=[
-                            selector.SelectOptionDict(value="1", label="Mon"),
-                            selector.SelectOptionDict(value="2", label="Tue"),
-                            selector.SelectOptionDict(value="3", label="Wed"),
-                            selector.SelectOptionDict(value="4", label="Thu"),
-                            selector.SelectOptionDict(value="5", label="Fri"),
-                            selector.SelectOptionDict(value="6", label="Sat"),
-                            selector.SelectOptionDict(value="7", label="Sun"),
-                        ],
+                        options=["1", "2", "3", "4", "5", "6", "7"],
                         multiple=True,
                         mode=selector.SelectSelectorMode.DROPDOWN,
+                        translation_key="days",
                     )
                 ),
                 vol.Optional(CONF_LIGHTS, default=[]): selector.EntitySelector(
@@ -257,6 +243,9 @@ class HassClockOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_TTS_ENTITY, default=self._cur(CONF_TTS_ENTITY, "")
                 ): selector.EntitySelector(selector.EntitySelectorConfig(domain="tts")),
+                vol.Optional(
+                    CONF_ASSIST_SATELLITE, default=self._cur(CONF_ASSIST_SATELLITE, "")
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="assist_satellite")),
                 vol.Optional(CONF_TTS_MESSAGE, default=self._cur(CONF_TTS_MESSAGE, "")): str,
                 vol.Optional(
                     CONF_TTS_DELAY_SECONDS, default=int(self._cur(CONF_TTS_DELAY_SECONDS, 15))
