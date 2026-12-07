@@ -1091,6 +1091,7 @@ class HassClockTimersCard extends HTMLElement {
             ${isRun
               ? `<button class="btn" data-act="ph_pause" data-entry="${esc(tm.entry_id)}" data-tid="${esc(tm.id)}">${esc(t.pause)}</button><button class="btn btn-danger" data-act="ph_cancel" data-entry="${esc(tm.entry_id)}" data-tid="${esc(tm.id)}">${esc(t.stop)}</button>`
               : `<button class="btn btn-primary" data-act="ph_start" data-entry="${esc(tm.entry_id)}" data-tid="${esc(tm.id)}" data-dur="${Number(tm.duration_sec || 300)}">${esc(t.start)}</button>`}
+            <button class="icon-btn icon-danger" title="${esc(t.delete_alarm)}" data-act="ph_delete" data-entry="${esc(tm.entry_id)}" data-tid="${esc(tm.id)}">${SVG.trash}</button>
           </div>
         </div>`;
     }).join("");
@@ -1148,6 +1149,7 @@ class HassClockTimersCard extends HTMLElement {
         else if (a === "ph_start") this._hass.callService("hassclock", "timer_action", { entry_id: b.dataset.entry, action: "start", timer_id: b.dataset.tid, duration_sec: Number(b.dataset.dur) });
         else if (a === "ph_pause") this._hass.callService("hassclock", "timer_action", { entry_id: b.dataset.entry, action: "pause", timer_id: b.dataset.tid });
         else if (a === "ph_cancel") this._hass.callService("hassclock", "timer_action", { entry_id: b.dataset.entry, action: "cancel", timer_id: b.dataset.tid });
+        else if (a === "ph_delete") this._hass.callService("hassclock", "timer_action", { entry_id: b.dataset.entry, action: "delete", timer_id: b.dataset.tid });
         else if (a === "preset" || a === "preset_custom") {
           const mins = a === "preset" ? Number(b.dataset.min) : this._customMin;
           const tVal = this._quickTarget || "";

@@ -2,6 +2,10 @@
 
 All notable changes to **HassClock for Home Assistant** (`LeeRuMax/hass-clock-integration`) are documented here.
 
+## [0.3.1] - 2026-12-07
+### Added
+- **Delete phone timers directly from `custom:hassclock-timers-card`:** Trash button on synced HassClock phone timers calling `hassclock.timer_action` (`action: delete`) and syncing removal back to HassClock Android (`v0.7.1+`).
+
 ## [0.3.0] - 2026-12-07
 ### Added
 - **Full Bidirectional Alarm & Device Settings Editor right inside `custom:hassclock-card`:**

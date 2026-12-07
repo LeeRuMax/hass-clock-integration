@@ -709,6 +709,10 @@ class HassClockCoordinator:
             for t in self.phone_timers:
                 if t.get("id") == tid:
                     t.update({"state": "idle", "remaining_sec": int(t.get("duration_sec", 0)), "ends_at_ms": 0})
+        elif ctype == "timer_delete":
+            tid = str(cmd.get("timer_id") or "")
+            if tid:
+                self.phone_timers = [t for t in self.phone_timers if t.get("id") != tid]
         elif ctype == "stopwatch_action":
             self._apply_stopwatch_action(str(cmd.get("action") or ""))
         elif ctype in ("snooze", "dismiss"):

@@ -240,6 +240,10 @@ def test_companion_webhook_sync_events_and_bidirectional_queue() -> None:
 
         await coord.async_world_clock_action("add", "Asia/Tokyo", "Tokyo")
         assert any(c["zone_id"] == "Asia/Tokyo" for c in coord.world_clocks)
+        await coord.async_queue_command({"type": "timer_start", "timer_id": "t_tmp", "duration_sec": 120, "label": "Tea"})
+        assert any(t["id"] == "t_tmp" for t in coord.phone_timers)
+        await coord.async_queue_command({"type": "timer_delete", "timer_id": "t_tmp"})
+        assert not any(t["id"] == "t_tmp" for t in coord.phone_timers)
         await coord.async_stopwatch_action("start")
         assert coord.stopwatch["running"] is True
         await coord.async_stopwatch_action("lap")
@@ -402,7 +406,7 @@ def test_manifest_and_all_five_translations_valid_and_complete() -> None:
     strings = json.loads((base / "custom_components/hassclock/strings.json").read_text(encoding="utf-8"))
     manifest = json.loads((base / "custom_components/hassclock/manifest.json").read_text(encoding="utf-8"))
     assert manifest["domain"] == "hassclock"
-    assert manifest["version"] == "0.3.0"
+    assert manifest["version"] == "0.3.1"
     assert "hass-clock-integration" in manifest["documentation"]
 
     def _keys(d: dict[str, Any], prefix: str = "") -> set[str]:

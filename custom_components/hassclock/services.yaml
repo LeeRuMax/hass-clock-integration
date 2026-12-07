@@ -197,14 +197,14 @@ update_settings:
 
 timer_action:
   name: Control companion phone timer
-  description: Start, pause, or cancel a countdown timer on a paired HassClock phone.
+  description: Start, pause, cancel, or delete a countdown timer on a paired HassClock phone.
   fields:
     entry_id:
       name: Entry ID
       selector:
         text:
     action:
-      name: Action (start / pause / cancel)
+      name: Action (start / pause / cancel / delete)
       required: true
       selector:
         text:
