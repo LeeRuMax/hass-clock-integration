@@ -114,6 +114,7 @@ class HassClockStatusSensor(_HassClockBaseSensor):
             "timers": list(c.phone_timers),
             "world_clocks": list(c.world_clocks),
             "stopwatch": dict(c.stopwatch),
+            "bedtime": dict(c.bedtime),
         }
 
 

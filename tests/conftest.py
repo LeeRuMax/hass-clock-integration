@@ -50,13 +50,22 @@ def _ensure_stubs() -> None:
     webhook.async_unregister = lambda *a, **kw: None  # type: ignore[attr-defined]
     http = types.ModuleType("homeassistant.components.http")
     http.StaticPathConfig = lambda *a, **kw: (a, kw)  # type: ignore[attr-defined]
+    switch_mod = types.ModuleType("homeassistant.components.switch")
+
+    class SwitchEntity:  # noqa: D101
+        def async_write_ha_state(self) -> None:
+            pass
+
+    switch_mod.SwitchEntity = SwitchEntity  # type: ignore[attr-defined]
     comps.frontend = frontend  # type: ignore[attr-defined]
     comps.webhook = webhook  # type: ignore[attr-defined]
     comps.http = http  # type: ignore[attr-defined]
+    comps.switch = switch_mod  # type: ignore[attr-defined]
     sys.modules["homeassistant.components"] = comps
     sys.modules["homeassistant.components.frontend"] = frontend
     sys.modules["homeassistant.components.webhook"] = webhook
     sys.modules["homeassistant.components.http"] = http
+    sys.modules["homeassistant.components.switch"] = switch_mod
 
     # homeassistant.config_entries
     ce = types.ModuleType("homeassistant.config_entries")
@@ -92,6 +101,8 @@ def _ensure_stubs() -> None:
     cv.string = str  # type: ignore[attr-defined]
     dev_reg = types.ModuleType("homeassistant.helpers.device_registry")
     dev_reg.DeviceInfo = dict  # type: ignore[attr-defined]
+    ent_plat = types.ModuleType("homeassistant.helpers.entity_platform")
+    ent_plat.AddEntitiesCallback = Any  # type: ignore[attr-defined]
 
     intent_mod = types.ModuleType("homeassistant.helpers.intent")
 
@@ -131,6 +142,7 @@ def _ensure_stubs() -> None:
     sys.modules["homeassistant.helpers"] = helpers
     sys.modules["homeassistant.helpers.config_validation"] = cv
     sys.modules["homeassistant.helpers.device_registry"] = dev_reg
+    sys.modules["homeassistant.helpers.entity_platform"] = ent_plat
     sys.modules["homeassistant.helpers.intent"] = intent_mod
 
     # homeassistant.helpers.event

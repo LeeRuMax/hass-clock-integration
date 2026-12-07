@@ -92,7 +92,7 @@ class _FakeServices:
         self.calls: list[tuple[str, str, dict[str, Any]]] = []
 
     async def async_call(
-        self, domain: str, service: str, service_data: dict[str, Any] | None = None
+        self, domain: str, service: str, service_data: dict[str, Any] | None = None, **kwargs: Any
     ) -> None:
         self.calls.append((domain, service, dict(service_data or {})))
 
@@ -468,12 +468,102 @@ def test_standalone_local_media_source_and_non_ma_speaker() -> None:
     asyncio.run(_run())
 
 
+def test_bedtime_bidirectional_companion_and_standalone_switch() -> None:
+    """Verify Protocol v2 bedtime payload ingest, switch toggle, and update_bedtime commands."""
+    from custom_components.hassclock.switch import HassClockBedtimeSwitch
+
+    async def _run() -> None:
+        hass = _FakeHass()
+        entry = ConfigEntry(
+            entry_id="comp_bed",
+            title="Alex (Phone)",
+            data={
+                CONF_MODE: MODE_COMPANION,
+                CONF_NAME: "Alex",
+                CONF_WEBHOOK_ID: "hook_bed",
+            },
+        )
+        coord = HassClockCoordinator(hass, entry)
+        await coord.async_load()
+        sw = HassClockBedtimeSwitch(coord)
+
+        # 1. Phone pushes bedtime payload via webhook
+        await coord.async_handle_webhook(
+            {
+                "protocol": 2,
+                "event": "sync",
+                "bedtime_active": False,
+                "bedtime": {
+                    "enabled": True,
+                    "active": False,
+                    "bedtime_hour": 22,
+                    "bedtime_minute": 45,
+                    "wake_hour": 6,
+                    "wake_minute": 30,
+                    "days": [1, 2, 3, 4, 5],
+                    "wake_alarm_enabled": True,
+                    "enable_dnd": True,
+                    "enable_grayscale": True,
+                    "samsung_routine_bridge": True,
+                    "ha_bedtime_entity": "script.goodnight",
+                    "ha_wake_entity": "script.goodmorning",
+                    "sleep_sound_title": "Rain Sounds",
+                    "sleep_timer_minutes": 45,
+                },
+            }
+        )
+        assert sw.is_on is False
+        assert coord.bedtime["bedtime_hour"] == 22
+        assert coord.bedtime["bedtime_minute"] == 45
+        assert coord.bedtime["sleep_sound_title"] == "Rain Sounds"
+        assert sw.extra_state_attributes["ha_bedtime_entity"] == "script.goodnight"
+
+        # 2. Turn on Bedtime switch from HA -> queues set_bedtime_active + fires event
+        await sw.async_turn_on()
+        assert sw.is_on is True
+        assert coord.bedtime["active"] is True
+        assert coord.pending_commands[-1]["type"] == "set_bedtime_active"
+        assert coord.pending_commands[-1]["active"] is True
+        assert hass.bus.events[-1][0] == EVENT_HASSCLOCK_ALARM
+        assert hass.bus.events[-1][1]["event"] == "bedtime_on"
+
+        # 3. Update bedtime schedule from HA -> queues update_bedtime
+        await coord.async_update_bedtime(
+            {"bedtime_hour": 23, "bedtime_minute": 15, "enable_grayscale": False, "sleep_timer_minutes": 20}
+        )
+        assert coord.bedtime["bedtime_hour"] == 23
+        assert coord.bedtime["enable_grayscale"] is False
+        assert coord.pending_commands[-1]["type"] == "update_bedtime"
+
+        # 4. Standalone bedtime toggle also triggers configured HA bedtime/wake entity
+        std_entry = ConfigEntry(
+            entry_id="std_bed",
+            title="Bedroom",
+            data={CONF_MODE: MODE_STANDALONE, CONF_NAME: "Bedroom", CONF_ALARM_TIME: "07:00"},
+        )
+        std_coord = HassClockCoordinator(hass, std_entry)
+        await std_coord.async_load()
+        await std_coord.async_update_bedtime(
+            {"enabled": True, "ha_bedtime_entity": "script.sleep_house", "ha_wake_entity": "scene.morning"}
+        )
+        std_sw = HassClockBedtimeSwitch(std_coord)
+        await std_sw.async_turn_on()
+        assert std_sw.is_on is True
+        assert ("script", "turn_on", {"entity_id": "script.sleep_house"}) in hass.services.calls
+        await std_sw.async_turn_off()
+        assert std_sw.is_on is False
+        assert ("scene", "turn_on", {"entity_id": "scene.morning"}) in hass.services.calls
+        await std_coord.async_unload()
+
+    asyncio.run(_run())
+
+
 def test_manifest_and_all_five_translations_valid_and_complete() -> None:
     base = Path(__file__).resolve().parent.parent
     strings = json.loads((base / "custom_components/hassclock/strings.json").read_text(encoding="utf-8"))
     manifest = json.loads((base / "custom_components/hassclock/manifest.json").read_text(encoding="utf-8"))
     assert manifest["domain"] == "hassclock"
-    assert manifest["version"] == "0.3.2"
+    assert manifest["version"] == "0.4.0"
     assert "hass-clock-integration" in manifest["documentation"]
 
     def _keys(d: dict[str, Any], prefix: str = "") -> set[str]:

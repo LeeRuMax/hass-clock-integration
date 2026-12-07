@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "hassclock"
-VERSION = "0.3.2"
+VERSION = "0.4.0"
 
 # Modes: both work completely standalone AND complement each other bidirectionally
 MODE_COMPANION = "companion"    # Syncs bidirectionally with HassClock Android app via webhook

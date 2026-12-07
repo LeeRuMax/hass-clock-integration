@@ -169,6 +169,14 @@ async def _async_register_services(hass: HomeAssistant) -> None:
             return
         await coord.async_stopwatch_action(str(call.data.get("action") or "start").lower())
 
+    async def handle_set_bedtime(call: ServiceCall) -> None:
+        coord = _resolve_coordinator(hass, call.data.get("entry_id"))
+        if not coord:
+            return
+        patch = {k: v for k, v in call.data.items() if k != "entry_id"}
+        if patch:
+            await coord.async_update_bedtime(patch)
+
     async def handle_snooze(call: ServiceCall) -> None:
         coord = _resolve_coordinator(hass, call.data.get("entry_id"))
         if coord:
@@ -196,6 +204,7 @@ async def _async_register_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, "timer_action", handle_timer_action)
     hass.services.async_register(DOMAIN, "world_clock_action", handle_world_clock_action)
     hass.services.async_register(DOMAIN, "stopwatch_action", handle_stopwatch_action)
+    hass.services.async_register(DOMAIN, "set_bedtime", handle_set_bedtime)
     hass.services.async_register(DOMAIN, "snooze", handle_snooze)
     hass.services.async_register(DOMAIN, "dismiss", handle_dismiss)
     hass.services.async_register(DOMAIN, "test_alarm", handle_test)

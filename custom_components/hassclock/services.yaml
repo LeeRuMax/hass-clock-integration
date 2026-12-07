@@ -298,3 +298,103 @@ test_alarm:
       name: Entry ID
       selector:
         text:
+
+set_bedtime:
+  name: Update bedtime routine
+  description: Toggle Sleep Mode on/off or update the Bedtime schedule, phone sleep effects, Samsung Routines bridge, HA actions, and sleep sound (Companion phone & Standalone HA).
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    active:
+      name: Sleep Mode active now
+      selector:
+        boolean:
+    enabled:
+      name: Bedtime schedule enabled
+      selector:
+        boolean:
+    bedtime_hour:
+      name: Bedtime hour
+      selector:
+        number:
+          min: 0
+          max: 23
+    bedtime_minute:
+      name: Bedtime minute
+      selector:
+        number:
+          min: 0
+          max: 59
+    wake_hour:
+      name: Wake-up hour
+      selector:
+        number:
+          min: 0
+          max: 23
+    wake_minute:
+      name: Wake-up minute
+      selector:
+        number:
+          min: 0
+          max: 59
+    days:
+      name: Active days (1=Mon .. 7=Sun)
+      selector:
+        object:
+    wake_alarm_enabled:
+      name: Synced wake-up alarm enabled
+      selector:
+        boolean:
+    enable_dnd:
+      name: Enable Do Not Disturb
+      selector:
+        boolean:
+    enable_grayscale:
+      name: Enable Grayscale
+      selector:
+        boolean:
+    enable_dark_mode:
+      name: Enable Dark Mode
+      selector:
+        boolean:
+    enable_dim_wallpaper:
+      name: Dim wallpaper
+      selector:
+        boolean:
+    suppress_ambient_display:
+      name: Suppress Always-On Display
+      selector:
+        boolean:
+    samsung_routine_bridge:
+      name: Samsung Modes & Routines bridge
+      selector:
+        boolean:
+    ha_bedtime_entity:
+      name: HA action when Sleep Mode starts
+      selector:
+        text:
+    ha_wake_entity:
+      name: HA action when Sleep Mode ends
+      selector:
+        text:
+    sleep_sound_speaker_entity_id:
+      name: Sleep sound speaker entity
+      selector:
+        entity:
+          domain: media_player
+    sleep_sound_title:
+      name: Sleep sound title
+      selector:
+        text:
+    sleep_sound_uri:
+      name: Sleep sound URI
+      selector:
+        text:
+    sleep_timer_minutes:
+      name: Sleep sound auto-stop (minutes)
+      selector:
+        number:
+          min: 0
+          max: 240

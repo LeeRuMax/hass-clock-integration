@@ -1,12 +1,13 @@
 /**
- * HassClock Custom Lovelace Card Suite — v0.3.2
+ * HassClock Custom Lovelace Card Suite — v0.4.0
  * Auto-registered by the `hassclock` Home Assistant integration.
  *
- * Registers 4 dedicated, independent Lovelace cards (all in 5 languages: EN, NL, DE, FR, ES):
+ * Registers 5 dedicated, independent Lovelace cards (all in 5 languages: EN, NL, DE, FR, ES):
  *   1. custom:hassclock-card            — Alarms + Full Settings Editor (speaker, visual media browser, lights, buttons, actions)
  *   2. custom:hassclock-timers-card     — Timers (native HA timer.* entities + paired phone timers)
  *   3. custom:hassclock-worldclock-card — World Clock (native HA worldclock + paired phone cities + custom)
  *   4. custom:hassclock-stopwatch-card  — Stopwatch (standalone + synced laps)
+ *   5. custom:hassclock-bedtime-card    — Bedtime Routine & Sleep Mode (live toggle, schedule, phone sleep effects, HA actions & sleep sound)
  */
 
 const I18N = {
@@ -57,6 +58,16 @@ const I18N = {
     no_cities: "No world clocks configured yet. Add a city below.",
     // Stopwatch card
     stopwatch_title: "Stopwatch", lap: "Lap", lap_col: "Lap", split_col: "Split", total_col: "Total",
+    // Bedtime card
+    bedtime_title: "Bedtime Routine", sleep_mode: "Sleep Mode", sleep_mode_on: "Active", sleep_mode_off: "Off",
+    turn_on: "Turn on", turn_off: "Turn off", bedtime_schedule: "Schedule", bedtime_settings: "Bedtime settings",
+    lbl_bedtime_time: "Bedtime", lbl_wake_time: "Wake up", lbl_wake_alarm: "Synced wake-up alarm",
+    lbl_sleep_dur_hm: (h, m) => m > 0 ? `${h}h ${m}m` : `${h}h`,
+    lbl_phone_effects: "Phone sleep effects", lbl_dnd: "Do Not Disturb", lbl_grayscale: "Grayscale",
+    lbl_dark_mode: "Dark mode", lbl_dim_wallpaper: "Dim wallpaper", lbl_suppress_aod: "Suppress AOD",
+    lbl_samsung_bridge: "Samsung Modes & Routines bridge",
+    lbl_ha_bedtime: "HA action at bedtime", lbl_ha_wake: "HA action at wake-up",
+    lbl_sleep_sound: "Sleep sound (speaker / URI)", lbl_sleep_timer_min: "Auto-stop (min)",
     // Visual editor
     ed_title: "Card title (leave blank to hide header)",
     ed_entities: "Entities (comma-separated, leave blank for auto-discover)",
@@ -113,6 +124,15 @@ const I18N = {
     worldclock_title: "Wereldklok", add_city: "Stad toevoegen", same_time: "Lokale tijd",
     no_cities: "Nog geen wereldklokken ingesteld. Voeg hieronder een stad toe.",
     stopwatch_title: "Stopwatch", lap: "Ronde", lap_col: "Ronde", split_col: "Tussentijd", total_col: "Totaal",
+    bedtime_title: "Bedroutine", sleep_mode: "Slaapstand", sleep_mode_on: "Actief", sleep_mode_off: "Uit",
+    turn_on: "Aanzetten", turn_off: "Uitzetten", bedtime_schedule: "Schema", bedtime_settings: "Bedroutine-instellingen",
+    lbl_bedtime_time: "Bedtijd", lbl_wake_time: "Wakker", lbl_wake_alarm: "Gekoppelde wekker",
+    lbl_sleep_dur_hm: (h, m) => m > 0 ? `${h}u ${m}m` : `${h}u`,
+    lbl_phone_effects: "Slaapeffecten telefoon", lbl_dnd: "Niet storen", lbl_grayscale: "Grijstinten",
+    lbl_dark_mode: "Donkere modus", lbl_dim_wallpaper: "Achtergrond dimmen", lbl_suppress_aod: "Always-On uit",
+    lbl_samsung_bridge: "Samsung Standen & Routines brug",
+    lbl_ha_bedtime: "HA-actie bij bedtijd", lbl_ha_wake: "HA-actie bij wakker worden",
+    lbl_sleep_sound: "Slaapgeluid (speaker / URI)", lbl_sleep_timer_min: "Auto-stop (min)",
     ed_title: "Kaarttitel (leeg laten om titel te verbergen)",
     ed_entities: "Entiteiten (komma-gescheiden, leeg = automatisch vinden)",
     ed_compact: "Compacte weergave",
@@ -168,6 +188,15 @@ const I18N = {
     worldclock_title: "Weltuhr", add_city: "Stadt hinzufügen", same_time: "Ortszeit",
     no_cities: "Noch keine Weltuhren konfiguriert.",
     stopwatch_title: "Stoppuhr", lap: "Runde", lap_col: "Runde", split_col: "Zwischenzeit", total_col: "Gesamt",
+    bedtime_title: "Schlafenszeit", sleep_mode: "Schlafmodus", sleep_mode_on: "Aktiv", sleep_mode_off: "Aus",
+    turn_on: "Einschalten", turn_off: "Ausschalten", bedtime_schedule: "Zeitplan", bedtime_settings: "Schlafenszeit-Einstellungen",
+    lbl_bedtime_time: "Schlafenszeit", lbl_wake_time: "Aufwachen", lbl_wake_alarm: "Gekoppelter Wecker",
+    lbl_sleep_dur_hm: (h, m) => m > 0 ? `${h} Std ${m} Min` : `${h} Std`,
+    lbl_phone_effects: "Smartphone-Schlafeffekte", lbl_dnd: "Nicht stören", lbl_grayscale: "Graustufen",
+    lbl_dark_mode: "Dunkelmodus", lbl_dim_wallpaper: "Hintergrund dimmen", lbl_suppress_aod: "AOD aus",
+    lbl_samsung_bridge: "Samsung Modi & Routinen Brücke",
+    lbl_ha_bedtime: "HA-Aktion beim Schlafengehen", lbl_ha_wake: "HA-Aktion beim Aufwachen",
+    lbl_sleep_sound: "Schlafgeräusch (Lautsprecher / URI)", lbl_sleep_timer_min: "Auto-Stopp (Min)",
     ed_title: "Kartentitel", ed_entities: "Entitäten (kommagetrennt, leer = auto)", ed_compact: "Kompakt",
     ed_show_add: '"+ Wecker hinzufügen" anzeigen', ed_show_skip: '"Überspringen" anzeigen',
     ed_show_test: '"Wecker testen" anzeigen', ed_show_meta: "Details anzeigen", ed_show_delete: "Löschen anzeigen",
@@ -216,6 +245,15 @@ const I18N = {
     worldclock_title: "Horloge mondiale", add_city: "Ajouter une ville", same_time: "Heure locale",
     no_cities: "Aucune horloge mondiale configurée.",
     stopwatch_title: "Chronomètre", lap: "Tour", lap_col: "Tour", split_col: "Interm.", total_col: "Total",
+    bedtime_title: "Routine du coucher", sleep_mode: "Mode Sommeil", sleep_mode_on: "Actif", sleep_mode_off: "Désactivé",
+    turn_on: "Activer", turn_off: "Désactiver", bedtime_schedule: "Horaire", bedtime_settings: "Paramètres du coucher",
+    lbl_bedtime_time: "Coucher", lbl_wake_time: "Réveil", lbl_wake_alarm: "Alarme de réveil liée",
+    lbl_sleep_dur_hm: (h, m) => m > 0 ? `${h}h ${m}m` : `${h}h`,
+    lbl_phone_effects: "Effets sommeil téléphone", lbl_dnd: "Ne pas déranger", lbl_grayscale: "Niveaux de gris",
+    lbl_dark_mode: "Mode sombre", lbl_dim_wallpaper: "Assombrir fond", lbl_suppress_aod: "Couper AOD",
+    lbl_samsung_bridge: "Pont Samsung Modes & Routines",
+    lbl_ha_bedtime: "Action HA au coucher", lbl_ha_wake: "Action HA au réveil",
+    lbl_sleep_sound: "Son sommeil (enceinte / URI)", lbl_sleep_timer_min: "Arrêt auto (min)",
     ed_title: "Titre de la carte", ed_entities: "Entités (virgules, vide = auto)", ed_compact: "Compact",
     ed_show_add: 'Afficher "+ Ajouter"', ed_show_skip: 'Afficher "Ignorer"',
     ed_show_test: 'Afficher "Tester"', ed_show_meta: "Afficher détails", ed_show_delete: "Afficher supprimer",
@@ -264,6 +302,15 @@ const I18N = {
     worldclock_title: "Reloj mundial", add_city: "Añadir ciudad", same_time: "Hora local",
     no_cities: "Aún no hay relojes mundiales.",
     stopwatch_title: "Cronómetro", lap: "Vuelta", lap_col: "Vuelta", split_col: "Parcial", total_col: "Total",
+    bedtime_title: "Rutina de descanso", sleep_mode: "Modo Sueño", sleep_mode_on: "Activo", sleep_mode_off: "Apagado",
+    turn_on: "Activar", turn_off: "Desactivar", bedtime_schedule: "Horario", bedtime_settings: "Ajustes de descanso",
+    lbl_bedtime_time: "Dormir", lbl_wake_time: "Despertar", lbl_wake_alarm: "Alarma sincronizada",
+    lbl_sleep_dur_hm: (h, m) => m > 0 ? `${h}h ${m}m` : `${h}h`,
+    lbl_phone_effects: "Efectos en el teléfono", lbl_dnd: "No molestar", lbl_grayscale: "Escala de grises",
+    lbl_dark_mode: "Modo oscuro", lbl_dim_wallpaper: "Atenuar fondo", lbl_suppress_aod: "Ocultar AOD",
+    lbl_samsung_bridge: "Puente Samsung Modos y Rutinas",
+    lbl_ha_bedtime: "Acción HA al dormir", lbl_ha_wake: "Acción HA al despertar",
+    lbl_sleep_sound: "Sonido descanso (altavoz / URI)", lbl_sleep_timer_min: "Auto-apagado (min)",
     ed_title: "Título de la tarjeta", ed_entities: "Entidades (comas, vacío = auto)", ed_compact: "Compacto",
     ed_show_add: 'Mostrar "+ Añadir"', ed_show_skip: 'Mostrar "Omitir"',
     ed_show_test: 'Mostrar "Probar"', ed_show_meta: "Mostrar detalles", ed_show_delete: "Mostrar eliminar",
@@ -290,6 +337,7 @@ const SVG = {
   stopwatch: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z"/></svg>`,
   sun: `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" style="vertical-align:-2px"><path d="M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M3.36,17L5.12,13.23C5.26,14 5.53,14.78 5.95,15.5C6.37,16.24 6.91,16.86 7.5,17.37L3.36,17M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M20.64,17L16.5,17.36C17.09,16.85 17.62,16.22 18.04,15.5C18.46,14.77 18.73,14 18.87,13.21L20.64,17M12,22L9.59,18.56C10.33,18.83 11.14,19 12,19C12.82,19 13.63,18.83 14.37,18.56L12,22Z"/></svg>`,
   moon: `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" style="vertical-align:-2px"><path d="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95Z"/></svg>`,
+  bedtime: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95Z"/></svg>`,
   skip: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M16,18H18V6H16M6,18L14.5,12L6,6V18Z"/></svg>`,
   tune: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z"/></svg>`,
   gear: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></svg>`,
@@ -1960,7 +2008,407 @@ class HassClockStopwatchCardEditor extends HTMLElement {
 }
 
 // ============================================================================
-// REGISTER ALL 4 CUSTOM CARDS & EDITORS
+// 5. CUSTOM:HASSCLOCK-BEDTIME-CARD (Bidirectional Bedtime Routine & Sleep Mode)
+// ============================================================================
+
+class HassClockBedtimeCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+    this._hass = null;
+    this._editing = null; // { entryId, draft }
+    this._lastSig = "";
+  }
+  static getConfigElement() { return document.createElement("hassclock-bedtime-card-editor"); }
+  static getStubConfig() { return { title: "Bedtime Routine", entities: [], compact: false }; }
+  setConfig(c) {
+    this._config = {
+      title: c.title !== undefined ? c.title : "Bedtime Routine",
+      entities: Array.isArray(c.entities) ? c.entities : [],
+      compact: Boolean(c.compact),
+    };
+    this._lastSig = "";
+    this._render();
+  }
+  set hass(hass) {
+    this._hass = hass;
+    const sig = this._sig();
+    if (sig !== this._lastSig) { this._lastSig = sig; this._render(); }
+  }
+  getCardSize() { return 3; }
+
+  _getDevices() {
+    return getHassClockStatusEntities(this._hass, this._config.entities);
+  }
+  _sig() {
+    if (!this._hass) return "";
+    const devs = this._getDevices().map((s) => `${s.entity_id}:${s.attributes.bedtime_active}:${s.attributes.pending_commands}:${JSON.stringify(s.attributes.bedtime || {})}`);
+    return (this._hass.language || "en") + "|" + devs.join(";") + "|" + JSON.stringify(this._editing);
+  }
+  _fmtDays(days, t) {
+    const arr = Array.isArray(days) ? [...new Set(days.map(Number))].sort((a, b) => a - b) : [];
+    if (arr.length === 0) return t.once;
+    if (arr.length === 7) return t.every_day;
+    if (arr.length === 5 && arr.every((d, i) => d === i + 1)) return t.weekdays;
+    if (arr.length === 2 && arr[0] === 6 && arr[1] === 7) return t.weekend;
+    return arr.map((d) => t.days[d - 1] || "").join(" ");
+  }
+  _sleepDuration(bh, bm, wh, wm, t) {
+    const start = bh * 60 + bm;
+    const end = wh * 60 + wm;
+    const diff = end > start ? end - start : (24 * 60 - start) + end;
+    return t.lbl_sleep_dur_hm(Math.floor(diff / 60), diff % 60);
+  }
+  _defaultBedtime(attrs) {
+    const b = attrs.bedtime || {};
+    return {
+      enabled: Boolean(b.enabled),
+      active: Boolean(attrs.bedtime_active ?? b.active),
+      bedtime_hour: Number.isFinite(Number(b.bedtime_hour)) ? Number(b.bedtime_hour) : 23,
+      bedtime_minute: Number.isFinite(Number(b.bedtime_minute)) ? Number(b.bedtime_minute) : 0,
+      wake_hour: Number.isFinite(Number(b.wake_hour)) ? Number(b.wake_hour) : 7,
+      wake_minute: Number.isFinite(Number(b.wake_minute)) ? Number(b.wake_minute) : 0,
+      days: Array.isArray(b.days) ? b.days.map(Number) : [1, 2, 3, 4, 5, 6, 7],
+      wake_alarm_enabled: b.wake_alarm_enabled !== false,
+      enable_dnd: b.enable_dnd !== false,
+      enable_grayscale: b.enable_grayscale !== false,
+      enable_dark_mode: b.enable_dark_mode !== false,
+      enable_dim_wallpaper: b.enable_dim_wallpaper !== false,
+      suppress_ambient_display: b.suppress_ambient_display !== false,
+      samsung_routine_bridge: b.samsung_routine_bridge !== false,
+      ha_bedtime_entity: String(b.ha_bedtime_entity || ""),
+      ha_wake_entity: String(b.ha_wake_entity || ""),
+      sleep_sound_uri: String(b.sleep_sound_uri || ""),
+      sleep_sound_title: String(b.sleep_sound_title || ""),
+      sleep_sound_media_type: String(b.sleep_sound_media_type || "playlist"),
+      sleep_sound_speaker_entity_id: String(b.sleep_sound_speaker_entity_id || ""),
+      sleep_sound_speaker_name: String(b.sleep_sound_speaker_name || ""),
+      sleep_timer_minutes: Number.isFinite(Number(b.sleep_timer_minutes)) ? Number(b.sleep_timer_minutes) : 30,
+    };
+  }
+  _renderDrawer(entryId, isCompanion, t) {
+    const d = this._editing.draft;
+    const speakers = listEntitiesByDomain(this._hass, ["media_player"]);
+    const actions = listEntitiesByDomain(this._hass, ["script", "scene", "input_boolean"]);
+    const dayPills = t.days.map((lbl, idx) => {
+      const day = idx + 1;
+      const on = d.days.includes(day);
+      return `<button type="button" class="day-pill ${on ? "on" : ""}" data-bed-day="${day}">${esc(lbl)}</button>`;
+    }).join("");
+    const phoneEffects = isCompanion ? `
+      <div class="bed-sec-lbl">${esc(t.lbl_phone_effects)}</div>
+      <div class="bed-chk-grid">
+        <label class="bed-chk"><input type="checkbox" data-bed-k="enable_dnd" ${d.enable_dnd ? "checked" : ""} />${esc(t.lbl_dnd)}</label>
+        <label class="bed-chk"><input type="checkbox" data-bed-k="enable_grayscale" ${d.enable_grayscale ? "checked" : ""} />${esc(t.lbl_grayscale)}</label>
+        <label class="bed-chk"><input type="checkbox" data-bed-k="enable_dark_mode" ${d.enable_dark_mode ? "checked" : ""} />${esc(t.lbl_dark_mode)}</label>
+        <label class="bed-chk"><input type="checkbox" data-bed-k="enable_dim_wallpaper" ${d.enable_dim_wallpaper ? "checked" : ""} />${esc(t.lbl_dim_wallpaper)}</label>
+        <label class="bed-chk"><input type="checkbox" data-bed-k="suppress_ambient_display" ${d.suppress_ambient_display ? "checked" : ""} />${esc(t.lbl_suppress_aod)}</label>
+        <label class="bed-chk"><input type="checkbox" data-bed-k="samsung_routine_bridge" ${d.samsung_routine_bridge ? "checked" : ""} />${esc(t.lbl_samsung_bridge)}</label>
+      </div>` : "";
+    return `
+      <div class="bed-drawer">
+        <div class="bed-grid-2">
+          <div class="bed-field">
+            <label>${esc(t.lbl_bedtime_time)}</label>
+            <div class="time-row">
+              <select data-bed-num="bedtime_hour">${numOptions(24, d.bedtime_hour)}</select>
+              <span>:</span>
+              <select data-bed-num="bedtime_minute">${numOptions(60, d.bedtime_minute)}</select>
+            </div>
+          </div>
+          <div class="bed-field">
+            <label>${esc(t.lbl_wake_time)}</label>
+            <div class="time-row">
+              <select data-bed-num="wake_hour">${numOptions(24, d.wake_hour)}</select>
+              <span>:</span>
+              <select data-bed-num="wake_minute">${numOptions(60, d.wake_minute)}</select>
+            </div>
+          </div>
+        </div>
+        <div class="bed-field">
+          <label>${esc(t.lbl_days)}</label>
+          <div class="day-pills">${dayPills}</div>
+        </div>
+        ${isCompanion ? `<label class="bed-chk"><input type="checkbox" data-bed-k="wake_alarm_enabled" ${d.wake_alarm_enabled ? "checked" : ""} />${esc(t.lbl_wake_alarm)}</label>` : ""}
+        ${phoneEffects}
+        <div class="bed-grid-2">
+          <div class="bed-field">
+            <label>${esc(t.lbl_ha_bedtime)}</label>
+            <select data-bed-str="ha_bedtime_entity">
+              <option value="">${esc(t.lbl_none)}</option>
+              ${actions.map((a) => `<option value="${esc(a.id)}" ${d.ha_bedtime_entity === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="bed-field">
+            <label>${esc(t.lbl_ha_wake)}</label>
+            <select data-bed-str="ha_wake_entity">
+              <option value="">${esc(t.lbl_none)}</option>
+              ${actions.map((a) => `<option value="${esc(a.id)}" ${d.ha_wake_entity === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        ${isCompanion ? `
+          <div class="bed-grid-2">
+            <div class="bed-field">
+              <label>${esc(t.lbl_sleep_sound)}</label>
+              <select data-bed-str="sleep_sound_speaker_entity_id">
+                <option value="">${esc(t.lbl_phone_speaker)}</option>
+                ${speakers.map((sp) => `<option value="${esc(sp.id)}" ${d.sleep_sound_speaker_entity_id === sp.id ? "selected" : ""}>${esc(sp.name)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="bed-field">
+              <label>${esc(t.lbl_sleep_timer_min)}</label>
+              <input type="number" min="0" max="240" data-bed-num="sleep_timer_minutes" value="${d.sleep_timer_minutes}" />
+            </div>
+          </div>
+          <div class="bed-grid-2">
+            <div class="bed-field">
+              <label>${esc(t.lbl_custom_name)}</label>
+              <input type="text" data-bed-str="sleep_sound_title" value="${esc(d.sleep_sound_title)}" placeholder="Brown noise / Rain" />
+            </div>
+            <div class="bed-field">
+              <label>${esc(t.lbl_sound_uri)}</label>
+              <input type="text" data-bed-str="sleep_sound_uri" value="${esc(d.sleep_sound_uri)}" placeholder="spotify:playlist:… / media-source://…" />
+            </div>
+          </div>` : ""}
+        <div class="bed-drawer-btns">
+          <button type="button" class="btn btn-primary" data-bed-act="save" data-entry="${esc(entryId)}">${esc(t.save)}</button>
+          <button type="button" class="btn" data-bed-act="cancel">${esc(t.cancel)}</button>
+        </div>
+      </div>`;
+  }
+
+  _render() {
+    if (!this.shadowRoot) return;
+    const t = getDict(this._hass);
+    const title = esc(this._config.title || "");
+    const devices = this._getDevices();
+
+    const blocks = devices.map((st) => {
+      const attrs = st.attributes || {};
+      const entryId = attrs.entry_id || "";
+      const isCompanion = attrs.mode === "companion";
+      const pending = Number(attrs.pending_commands || 0);
+      const bed = this._defaultBedtime(attrs);
+      const active = bed.active;
+      const bedTimeStr = `${pad2(bed.bedtime_hour)}:${pad2(bed.bedtime_minute)}`;
+      const wakeTimeStr = `${pad2(bed.wake_hour)}:${pad2(bed.wake_minute)}`;
+      const durStr = this._sleepDuration(bed.bedtime_hour, bed.bedtime_minute, bed.wake_hour, bed.wake_minute, t);
+      const isOpen = this._editing && this._editing.entryId === entryId;
+
+      const pills = [];
+      if (isCompanion && bed.enable_dnd) pills.push(t.lbl_dnd);
+      if (isCompanion && bed.enable_grayscale) pills.push(t.lbl_grayscale);
+      if (isCompanion && bed.samsung_routine_bridge) pills.push("Samsung Routines");
+      if (bed.ha_bedtime_entity) pills.push(bed.ha_bedtime_entity.split(".").pop());
+      if (bed.sleep_sound_title) pills.push(bed.sleep_sound_title);
+
+      return `
+        <div class="device-block bed-block ${active ? "bed-active" : ""}">
+          <div class="dev-top">
+            <div class="dev-left">
+              <span class="dev-name">${esc(attrs.name || st.entity_id)}</span>
+              <span class="chip">${esc(isCompanion ? t.phone : t.ha_badge)}</span>
+              ${pending > 0 ? `<span class="chip chip-sync">${SVG.sync}${esc(t.pending_sync(pending))}</span>` : ""}
+            </div>
+            <button type="button" class="icon-btn ${isOpen ? "open" : ""}" title="${esc(t.bedtime_settings)}" data-bed-act="toggle_edit" data-entry="${esc(entryId)}">${SVG.gear}</button>
+          </div>
+
+          <div class="sleep-hero ${active ? "on" : ""}">
+            <div class="sleep-hero-left">
+              <span class="sleep-ico">${SVG.bedtime}</span>
+              <div>
+                <div class="sleep-title">${esc(t.sleep_mode)}</div>
+                <div class="sleep-sub">${esc(active ? t.sleep_mode_on : t.sleep_mode_off)}</div>
+              </div>
+            </div>
+            <button type="button" class="btn ${active ? "btn-night-on" : "btn-primary"}" data-bed-act="toggle_active" data-entry="${esc(entryId)}" data-next="${active ? "0" : "1"}">${esc(active ? t.turn_off : t.turn_on)}</button>
+          </div>
+
+          <div class="sched-row">
+            <div class="sched-info">
+              <div class="sched-times">
+                <span>${esc(bedTimeStr)}</span>
+                <span class="sched-arrow">→</span>
+                <span>${esc(wakeTimeStr)}</span>
+                <span class="chip chip-night">${esc(durStr)}</span>
+              </div>
+              <div class="sched-meta">
+                <span>${esc(this._fmtDays(bed.days, t))}</span>
+                ${pills.length ? `<span>· ${esc(pills.slice(0, 3).join(" · "))}</span>` : ""}
+              </div>
+            </div>
+            <label class="switch" title="${esc(t.bedtime_schedule)}">
+              <input type="checkbox" ${bed.enabled ? "checked" : ""} data-bed-sched="${esc(entryId)}" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          ${isOpen ? this._renderDrawer(entryId, isCompanion, t) : ""}
+        </div>`;
+    }).join("");
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        ${SHARED_CSS}
+        ha-card { padding: ${this._config.compact ? "12px" : "16px"}; }
+        .card-header { font-size: 1.15rem; margin-bottom: 12px; }
+        .card-header svg { color: #b39ddb; }
+        .bed-block { padding: 12px; margin-bottom: 10px; transition: border-color .2s, background .2s; }
+        .bed-block:last-child { margin-bottom: 0; }
+        .bed-block.bed-active { border-color: rgba(179,157,219,0.55); background: rgba(126,87,194,0.10); }
+        .dev-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+        .dev-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .dev-name { font-weight: 600; font-size: 0.95rem; }
+        .sleep-hero {
+          display: flex; align-items: center; justify-content: space-between; gap: 10px;
+          padding: 10px 12px; border-radius: 10px; margin-bottom: 10px;
+          background: var(--card-background-color, rgba(0,0,0,0.18));
+          border: 1px solid var(--divider-color, rgba(255,255,255,0.10));
+        }
+        .sleep-hero.on { border-color: rgba(179,157,219,0.55); background: rgba(126,87,194,0.18); }
+        .sleep-hero-left { display: flex; align-items: center; gap: 10px; }
+        .sleep-ico {
+          width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+          background: rgba(126,87,194,0.18); color: #b39ddb; flex-shrink: 0;
+        }
+        .sleep-hero.on .sleep-ico { background: #7e57c2; color: #fff; }
+        .sleep-title { font-weight: 600; font-size: 0.95rem; }
+        .sleep-sub { font-size: 0.78rem; color: var(--secondary-text-color); }
+        .sleep-hero.on .sleep-sub { color: #d1c4e9; font-weight: 500; }
+        .btn-night-on { background: #7e57c2; color: #fff; border-color: transparent; }
+        .sched-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 2px 0; }
+        .sched-times { display: flex; align-items: center; gap: 6px; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+        .sched-arrow { font-size: 0.95rem; color: var(--secondary-text-color); font-weight: 400; }
+        .sched-meta { font-size: 0.76rem; color: var(--secondary-text-color); margin-top: 3px; display: flex; gap: 4px; flex-wrap: wrap; }
+        .bed-drawer {
+          margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--divider-color, rgba(255,255,255,0.12));
+          display: flex; flex-direction: column; gap: 10px;
+        }
+        .bed-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .bed-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+        .bed-field label, .bed-sec-lbl { font-size: 0.76rem; font-weight: 600; color: var(--secondary-text-color); }
+        .bed-field select, .bed-field input { width: 100%; box-sizing: border-box; }
+        .time-row { display: flex; align-items: center; gap: 4px; }
+        .time-row select { flex: 1; }
+        .bed-chk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+        .bed-chk { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; cursor: pointer; }
+        .bed-drawer-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+      </style>
+      <ha-card>
+        ${title ? `<div class="card-header">${SVG.bedtime}<span>${title}</span></div>` : ""}
+        ${blocks || `<div class="empty-row">${esc(t.no_devices)}</div>`}
+      </ha-card>`;
+
+    this.shadowRoot.querySelectorAll("button[data-bed-act]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        const b = ev.currentTarget;
+        const act = b.dataset.bedAct;
+        const entryId = b.dataset.entry || "";
+        if (!this._hass) return;
+        if (act === "toggle_active") {
+          this._hass.callService("hassclock", "set_bedtime", { entry_id: entryId, active: b.dataset.next === "1" });
+        } else if (act === "toggle_edit") {
+          if (this._editing && this._editing.entryId === entryId) {
+            this._editing = null;
+          } else {
+            const dev = devices.find((s) => s.attributes?.entry_id === entryId);
+            this._editing = { entryId, draft: this._defaultBedtime(dev?.attributes || {}) };
+          }
+          this._render();
+        } else if (act === "cancel") {
+          this._editing = null;
+          this._render();
+        } else if (act === "save" && this._editing) {
+          const d = this._editing.draft;
+          const spId = d.sleep_sound_speaker_entity_id || "";
+          const spState = spId && this._hass.states[spId];
+          const payload = {
+            entry_id: entryId,
+            bedtime_hour: Number(d.bedtime_hour),
+            bedtime_minute: Number(d.bedtime_minute),
+            wake_hour: Number(d.wake_hour),
+            wake_minute: Number(d.wake_minute),
+            days: [...d.days],
+            wake_alarm_enabled: Boolean(d.wake_alarm_enabled),
+            enable_dnd: Boolean(d.enable_dnd),
+            enable_grayscale: Boolean(d.enable_grayscale),
+            enable_dark_mode: Boolean(d.enable_dark_mode),
+            enable_dim_wallpaper: Boolean(d.enable_dim_wallpaper),
+            suppress_ambient_display: Boolean(d.suppress_ambient_display),
+            samsung_routine_bridge: Boolean(d.samsung_routine_bridge),
+            ha_bedtime_entity: d.ha_bedtime_entity || "",
+            ha_wake_entity: d.ha_wake_entity || "",
+            sleep_sound_speaker_entity_id: spId,
+            sleep_sound_speaker_name: spState?.attributes?.friendly_name || "",
+            sleep_sound_title: d.sleep_sound_title || "",
+            sleep_sound_uri: d.sleep_sound_uri || "",
+            sleep_timer_minutes: Number(d.sleep_timer_minutes) || 0,
+          };
+          this._editing = null;
+          this._hass.callService("hassclock", "set_bedtime", payload);
+          this._render();
+        }
+      });
+    });
+
+    this.shadowRoot.querySelectorAll("input[data-bed-sched]").forEach((inp) => {
+      inp.addEventListener("change", (ev) => {
+        if (!this._hass) return;
+        this._hass.callService("hassclock", "set_bedtime", {
+          entry_id: ev.currentTarget.dataset.bedSched,
+          enabled: ev.currentTarget.checked,
+        });
+      });
+    });
+
+    if (this._editing) {
+      this.shadowRoot.querySelectorAll("button[data-bed-day]").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          const day = Number(ev.currentTarget.dataset.bedDay);
+          const set = new Set(this._editing.draft.days);
+          if (set.has(day)) set.delete(day); else set.add(day);
+          this._editing.draft.days = [...set].sort((a, b) => a - b);
+          this._render();
+        });
+      });
+      this.shadowRoot.querySelectorAll("input[data-bed-k]").forEach((el) => {
+        el.addEventListener("change", (ev) => { this._editing.draft[ev.currentTarget.dataset.bedK] = ev.currentTarget.checked; });
+      });
+      this.shadowRoot.querySelectorAll("[data-bed-num]").forEach((el) => {
+        el.addEventListener("change", (ev) => { this._editing.draft[ev.currentTarget.dataset.bedNum] = Number(ev.currentTarget.value); });
+      });
+      this.shadowRoot.querySelectorAll("[data-bed-str]").forEach((el) => {
+        el.addEventListener("change", (ev) => { this._editing.draft[ev.currentTarget.dataset.bedStr] = ev.currentTarget.value; });
+      });
+    }
+  }
+}
+
+class HassClockBedtimeCardEditor extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }); this._config = {}; this._hass = null; }
+  setConfig(c) { this._config = { ...c }; this._render(); }
+  set hass(h) { this._hass = h; this._render(); }
+  _emit() { this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true })); }
+  _render() {
+    if (!this.shadowRoot) return;
+    const t = getDict(this._hass);
+    this.shadowRoot.innerHTML = `
+      <style>.ed{display:flex;flex-direction:column;gap:10px;padding:8px 0}label{display:flex;flex-direction:column;gap:4px;font-size:.85rem}input[type=text]{padding:8px;border-radius:8px;border:1px solid var(--divider-color,#444);background:var(--card-background-color,transparent);color:var(--primary-text-color)}.row{flex-direction:row;align-items:center;gap:8px}</style>
+      <div class="ed">
+        <label>${esc(t.ed_title)}<input id="title" type="text" value="${esc(this._config.title ?? "Bedtime Routine")}" /></label>
+        <label>${esc(t.ed_entities)}<input id="entities" type="text" value="${esc((this._config.entities || []).join(", "))}" placeholder="sensor.hassclock_phone_status" /></label>
+        <label class="row"><input id="compact" type="checkbox" ${this._config.compact ? "checked" : ""} />${esc(t.ed_compact)}</label>
+      </div>`;
+    this.shadowRoot.getElementById("title").addEventListener("change", (e) => { this._config = { ...this._config, title: e.target.value }; this._emit(); });
+    this.shadowRoot.getElementById("entities").addEventListener("change", (e) => { this._config = { ...this._config, entities: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) }; this._emit(); });
+    this.shadowRoot.getElementById("compact").addEventListener("change", (e) => { this._config = { ...this._config, compact: e.target.checked }; this._emit(); });
+  }
+}
+
+// ============================================================================
+// REGISTER ALL 5 CUSTOM CARDS & EDITORS
 // ============================================================================
 
 const CARD_DEFS = [
@@ -1968,6 +2416,7 @@ const CARD_DEFS = [
   ["hassclock-timers-card", HassClockTimersCard, "hassclock-timers-card-editor", HassClockTimersCardEditor, "HassClock Timers", "Control native Home Assistant timer.* entities alongside synced HassClock phone timers."],
   ["hassclock-worldclock-card", HassClockWorldClockCard, "hassclock-worldclock-card-editor", HassClockWorldClockCardEditor, "HassClock World Clock", "Display native HA worldclock sensors, synced phone cities, and custom timezones."],
   ["hassclock-stopwatch-card", HassClockStopwatchCard, "hassclock-stopwatch-card-editor", HassClockStopwatchCardEditor, "HassClock Stopwatch", "Interactive stopwatch with laps — works standalone or synced with HassClock Android."],
+  ["hassclock-bedtime-card", HassClockBedtimeCard, "hassclock-bedtime-card-editor", HassClockBedtimeCardEditor, "HassClock Bedtime Routine", "Toggle Sleep Mode and edit Bedtime schedule, phone sleep effects, HA actions & sleep sound."],
 ];
 
 window.customCards = window.customCards || [];

@@ -1,4 +1,4 @@
-"""Switch platform for HassClock (Standalone enable switch + dynamic per-phone-alarm switches)."""
+"""Switch platform for HassClock (Bedtime switch + Standalone enable switch + per-phone-alarm switches)."""
 
 from __future__ import annotations
 
@@ -19,9 +19,10 @@ async def async_setup_entry(
 ) -> None:
     coord: HassClockCoordinator = hass.data[DOMAIN][entry.entry_id]
     if not coord.is_companion:
-        async_add_entities([HassClockStandaloneSwitch(coord)])
+        async_add_entities([HassClockStandaloneSwitch(coord), HassClockBedtimeSwitch(coord)])
         return
 
+    async_add_entities([HassClockBedtimeSwitch(coord)])
     known_ids: set[str] = set()
 
     @callback
@@ -64,6 +65,40 @@ class HassClockStandaloneSwitch(SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._coord.async_set_standalone_enabled(False)
+
+
+class HassClockBedtimeSwitch(SwitchEntity):
+    """Bidirectional Sleep / Bedtime mode switch (Companion phone & Standalone HA)."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Bedtime mode"
+    _attr_icon = "mdi:weather-night"
+
+    def __init__(self, coord: HassClockCoordinator) -> None:
+        self._coord = coord
+        self._attr_unique_id = f"{coord.entry.entry_id}_bedtime_switch"
+        self._attr_device_info = build_device_info(coord)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self._coord.add_listener(self._handle_update))
+
+    @callback
+    def _handle_update(self) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def is_on(self) -> bool:
+        return self._coord.bedtime_active
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return dict(self._coord.bedtime)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._coord.async_set_bedtime_active(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._coord.async_set_bedtime_active(False)
 
 
 class HassClockPhoneAlarmSwitch(SwitchEntity):

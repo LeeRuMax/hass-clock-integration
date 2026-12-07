@@ -2,6 +2,17 @@
 
 All notable changes to **HassClock for Home Assistant** (`LeeRuMax/hass-clock-integration`) are documented here.
 
+## [0.4.0] - 2026-12-08
+### Added
+- **5th Dedicated Lovelace Card — `custom:hassclock-bedtime-card` (5 languages EN/NL/DE/FR/ES + visual editor):**
+  - Completes full parity with all 5 tabs of the HassClock Android app (Alarms, Timers, World Clock, Stopwatch, and **Bedtime Routine**).
+  - Live **Sleep Mode ON/OFF** toggle button (triggers Android DND/Grayscale/Dark Mode/Samsung Modes & Routines bridge and HA bedtime/wake actions — or runs HA bedtime/wake scripts/scenes directly in Standalone mode).
+  - Schedule summary (`bedtime → wake-up`, auto-calculated sleep duration, active days, quick schedule enable switch) and expandable **Bedtime Settings** drawer (bedtime/wake times, repeat days, synced wake-up alarm, phone sleep effects, Samsung Modes & Routines bridge toggle, HA bedtime & wake actions, sleep sound speaker/URI/title & auto-stop timer).
+- **Bidirectional Bedtime Switch & Service:**
+  - New native **`switch.hassclock_<name>_bedtime_mode`** entity (created for both Companion phones and Standalone HA entries, alongside the existing `binary_sensor.hassclock_<name>_bedtime_mode` for 100% backwards compatibility).
+  - New **`hassclock.set_bedtime`** service to toggle Sleep Mode or update any bedtime setting from automations, scripts, or dashboards.
+  - Protocol v2 bidirectional sync with **HassClock Android `v0.8.0+`** (`bedtime` payload + `set_bedtime_active` & `update_bedtime` commands).
+
 ## [0.3.2] - 2026-12-07
 ### Added
 - **Built-in Visual Media Browser in `custom:hassclock-card`:** Replaced the raw `Media / Playlist URI` text box with a friendly **Sound / Music** row and inline visual Media Browser (localized in all 5 languages EN/NL/DE/FR/ES):

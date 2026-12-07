@@ -99,29 +99,33 @@ Create as many independent smart alarms as you like (e.g. *Guest Room*, *Kids Ro
 
 ---
 
-## Custom Lovelace Cards (4 Dedicated Cards)
+## Custom Lovelace Cards (5 Dedicated Cards)
 
-`hass-clock-integration` automatically registers **4 separate, independent Lovelace cards** (all 5-language localized in EN, NL, DE, FR, ES with visual card editors) — pick only the cards you want on each dashboard:
+`hass-clock-integration` automatically registers **5 separate, independent Lovelace cards** (all 5-language localized in EN, NL, DE, FR, ES with visual card editors) — pick only the cards you want on each dashboard:
 
 | Card | Type | Built on HA Native + HassClock |
 | --- | --- | --- |
 | **HassClock Alarms** | `custom:hassclock-card` | Full alarm list, mobile-safe inline time stepper, **expandable full settings editor** (speaker, volume, **visual Media Browser** for Music Assistant / Spotify / local HA `/media` files / Radio Browser / Phone ringtone, wake-up lights, sunrise duration, repeat days, snooze, skip condition, ring/dismiss actions), **device physical-button settings**, ringing Snooze/Dismiss banner, and + Add / Test alarm. |
+| **HassClock Bedtime Routine** | `custom:hassclock-bedtime-card` | Live **Sleep Mode ON/OFF** button, schedule overview (`23:00 → 07:00`, sleep duration, days, schedule switch), and expandable full **Bedtime Settings** drawer (times, days, synced wake alarm, phone sleep effects, Samsung Modes & Routines bridge, HA bedtime/wake actions, sleep sound & auto-stop timer). |
 | **HassClock Timers** | `custom:hassclock-timers-card` | Controls **all native Home Assistant `timer.*` entities** directly (`start`, `pause`, `+1m`, `cancel`, quick presets) **and** shows synced HassClock phone timers side by side. |
 | **HassClock World Clock** | `custom:hassclock-worldclock-card` | Auto-discovers **native HA `worldclock` sensors**, synced cities from HassClock Android, and custom IANA timezones, with live day/night icon, offset, and `+ Add city` sync. |
 | **HassClock Stopwatch** | `custom:hassclock-stopwatch-card` | Smooth centisecond stopwatch with lap/split table — works 100% standalone or synced with HassClock Android. |
 
 <p align="center">
   <img src="docs/screenshots/card-settings-drawer-dark.png" alt="Full inline alarm settings editor (speaker, volume, wake-up lights, actions)" width="420" />
-  <img src="docs/screenshots/card-timers-dark.png" alt="HassClock Timers card controlling native HA timer entities and phone timers" width="420" />
+  <img src="docs/screenshots/card-bedtime-dark.png" alt="HassClock Bedtime Routine card with Sleep Mode toggle and schedule editor" width="420" />
 </p>
 <p align="center">
+  <img src="docs/screenshots/card-timers-dark.png" alt="HassClock Timers card controlling native HA timer entities and phone timers" width="420" />
   <img src="docs/screenshots/card-worldclock-dark.png" alt="HassClock World Clock card" width="420" />
+</p>
+<p align="center">
   <img src="docs/screenshots/card-stopwatch-dark.png" alt="HassClock Stopwatch card with lap splits" width="420" />
 </p>
 
 ### Adding Any Card (Visual Editor)
 1. Open any Home Assistant dashboard → **Edit dashboard** → **Add card**.
-2. Search for **HassClock** — choose **HassClock Alarms**, **HassClock Timers**, **HassClock World Clock**, or **HassClock Stopwatch**.
+2. Search for **HassClock** — choose **HassClock Alarms**, **HassClock Bedtime Routine**, **HassClock Timers**, **HassClock World Clock**, or **HassClock Stopwatch**.
 3. Zero YAML required: every card auto-discovers its entities!
 
 ### `custom:hassclock-card` (Alarms) Options
@@ -138,12 +142,18 @@ Create as many independent smart alarms as you like (e.g. *Guest Room*, *Kids Ro
 | `show_meta` | `boolean` | `true` | Show repeat days, label, speaker name, and sunrise icon under each alarm time. |
 | `show_delete_button` | `boolean` | `false` | Show a trash button on Phone Companion alarms to delete them from HA. |
 
-### YAML Examples (All 4 Cards)
+### YAML Examples (All 5 Cards)
 
 **Alarms (zero-config auto-discovery with full settings editing):**
 ```yaml
 type: custom:hassclock-card
 title: Alarm Clocks
+```
+
+**Bedtime Routine (Sleep Mode toggle, schedule, phone effects & HA actions):**
+```yaml
+type: custom:hassclock-bedtime-card
+title: Bedtime Routine
 ```
 
 **Timers (native HA `timer.*` + synced phone timers + quick presets):**
@@ -214,7 +224,8 @@ In Standalone HA Alarm options, select any `assist_satellite.*` entity under **A
 | `binary_sensor.hassclock_<name>_ringing` | Both | `on` while the alarm is actively ringing. |
 | `button.hassclock_<name>_snooze` / `_dismiss` / `_skip_next` | Both | One-press control buttons. |
 | `sensor.hassclock_<name>_companion_webhook_id` | Companion | Diagnostic sensor holding the webhook ID to paste into the Android app. |
-| `binary_sensor.hassclock_<name>_bedtime_mode` | Companion | Mirrors Android Bedtime / Sleep Mode state. |
+| `binary_sensor.hassclock_<name>_bedtime_mode` | Companion | Read-only mirror of Android Bedtime / Sleep Mode state. |
+| `switch.hassclock_<name>_bedtime_mode` | Both | Bidirectional Sleep / Bedtime mode toggle switch (full bedtime config in attributes). |
 | `switch.hassclock_<name>_alarm_*` & `time.hassclock_<name>_*_time` | Companion | Dynamically created & removed to mirror every alarm on the phone! |
 | `switch.hassclock_<name>_alarm` & `time.hassclock_<name>_time` | Standalone | Master enable switch and alarm time picker. |
 | `button.hassclock_<name>_test_alarm` | Standalone | Plays a 10-second audio test and stops automatically. |
@@ -230,6 +241,11 @@ Fired on the Home Assistant event bus for both Companion phones and Standalone H
 | `hassclock.create_alarm` | Queue a new alarm on a Companion phone (`entry_id`, `hour`, `minute`, `days`, `label`, `enabled`). |
 | `hassclock.set_alarm` | Toggle, reschedule, rename, or skip an alarm (both modes). |
 | `hassclock.delete_alarm` | Remove an alarm from a Companion phone (`entry_id`, `alarm_id`). |
+| `hassclock.set_bedtime` | Toggle Sleep Mode on/off or update bedtime schedule, phone effects, HA actions & sleep sound (both modes). |
+| `hassclock.update_settings` | Update device settings (physical HA button, person entity, DND off). |
+| `hassclock.timer_action` | Start, pause, cancel, or delete synced companion phone timers. |
+| `hassclock.world_clock_action` | Add or remove synced world clock cities. |
+| `hassclock.stopwatch_action` | Start, pause, lap, or reset the HassClock stopwatch. |
 | `hassclock.snooze` | Snooze an active alarm (also fires `hassclock_alarm_action` for live phone WS listeners). |
 | `hassclock.dismiss` | Dismiss an active alarm. |
 | `hassclock.test_alarm` | Run a 10-second audio test on a Standalone alarm. |

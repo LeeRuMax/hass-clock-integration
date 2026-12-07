@@ -338,6 +338,30 @@ class HassClockCoordinator:
             "started_at_ms": 0,
             "laps": [],
         }
+        self.bedtime: dict[str, Any] = {
+            "enabled": False,
+            "active": False,
+            "bedtime_hour": 23,
+            "bedtime_minute": 0,
+            "wake_hour": 7,
+            "wake_minute": 0,
+            "days": [1, 2, 3, 4, 5, 6, 7],
+            "wake_alarm_enabled": True,
+            "enable_dnd": True,
+            "enable_grayscale": True,
+            "enable_dark_mode": True,
+            "enable_dim_wallpaper": True,
+            "suppress_ambient_display": True,
+            "samsung_routine_bridge": True,
+            "ha_bedtime_entity": "",
+            "ha_wake_entity": "",
+            "sleep_sound_uri": "",
+            "sleep_sound_title": "",
+            "sleep_sound_media_type": "playlist",
+            "sleep_sound_speaker_entity_id": "",
+            "sleep_sound_speaker_name": "",
+            "sleep_timer_minutes": 30,
+        }
 
         # Standalone mode state
         raw_time = str(self._cfg(CONF_ALARM_TIME, "07:00"))
@@ -419,6 +443,9 @@ class HassClockCoordinator:
                 self.world_clocks = list(stored["world_clocks"])
             if isinstance(stored.get("stopwatch"), dict):
                 self.stopwatch.update(stored["stopwatch"])
+            if isinstance(stored.get("bedtime"), dict):
+                self.bedtime.update(stored["bedtime"])
+            self.bedtime["active"] = self.bedtime_active
             if stored.get("next_alarm_iso"):
                 self.next_alarm_dt = dt_util.parse_datetime(stored["next_alarm_iso"])
             if stored.get("last_sync_iso"):
@@ -498,6 +525,7 @@ class HassClockCoordinator:
                 "phone_timers": self.phone_timers,
                 "world_clocks": self.world_clocks,
                 "stopwatch": self.stopwatch,
+                "bedtime": self.bedtime,
                 "next_alarm_iso": self.next_alarm_dt.isoformat() if self.next_alarm_dt else None,
                 "next_alarm_meta": self.next_alarm_meta,
                 "last_sync_iso": self.last_sync.isoformat() if self.last_sync else None,
@@ -547,8 +575,10 @@ class HassClockCoordinator:
             self.snooze_count = 0
         elif event == "bedtime_on":
             self.bedtime_active = True
+            self.bedtime["active"] = True
         elif event == "bedtime_off":
             self.bedtime_active = False
+            self.bedtime["active"] = False
         elif event == "sync" and self.status == STATUS_DISMISSED:
             self.status = STATUS_IDLE
 
@@ -589,6 +619,9 @@ class HassClockCoordinator:
                 self.world_clocks = [dict(c) for c in payload["world_clocks"] if isinstance(c, dict)]
             if isinstance(payload.get("stopwatch"), dict):
                 self.stopwatch.update(payload["stopwatch"])
+            if isinstance(payload.get("bedtime"), dict):
+                self._apply_bedtime_patch(payload["bedtime"])
+        self.bedtime["active"] = self.bedtime_active
 
         commands_to_send = list(self.pending_commands)
         self.pending_commands.clear()
@@ -716,6 +749,15 @@ class HassClockCoordinator:
                 self.phone_timers = [t for t in self.phone_timers if t.get("id") != tid]
         elif ctype == "stopwatch_action":
             self._apply_stopwatch_action(str(cmd.get("action") or ""))
+        elif ctype == "set_bedtime_active":
+            act = bool(cmd.get("active", False))
+            self.bedtime_active = act
+            self.bedtime["active"] = act
+        elif ctype == "update_bedtime":
+            self._apply_bedtime_patch(cmd)
+            if "active" in cmd:
+                self.bedtime_active = bool(cmd["active"])
+                self.bedtime["active"] = self.bedtime_active
         elif ctype in ("snooze", "dismiss"):
             self.hass.bus.async_fire(
                 EVENT_HASSCLOCK_ACTION,
@@ -757,6 +799,107 @@ class HassClockCoordinator:
             await self.async_queue_command({"type": "stopwatch_action", "action": action})
             return
         self._apply_stopwatch_action(action)
+        await self._async_save()
+        self._notify()
+
+    def _apply_bedtime_patch(self, patch: dict[str, Any]) -> None:
+        """Apply partial bedtime configuration updates with bounds clamping."""
+        bool_keys = (
+            "enabled",
+            "active",
+            "wake_alarm_enabled",
+            "enable_dnd",
+            "enable_grayscale",
+            "enable_dark_mode",
+            "enable_dim_wallpaper",
+            "suppress_ambient_display",
+            "samsung_routine_bridge",
+        )
+        str_keys = (
+            "ha_bedtime_entity",
+            "ha_wake_entity",
+            "sleep_sound_uri",
+            "sleep_sound_title",
+            "sleep_sound_media_type",
+            "sleep_sound_speaker_entity_id",
+            "sleep_sound_speaker_name",
+        )
+        for k in bool_keys:
+            if k in patch:
+                self.bedtime[k] = bool(patch[k])
+        for k in str_keys:
+            if k in patch:
+                self.bedtime[k] = str(patch[k] or "")
+        if "bedtime_hour" in patch:
+            self.bedtime["bedtime_hour"] = max(0, min(23, int(patch["bedtime_hour"])))
+        if "bedtime_minute" in patch:
+            self.bedtime["bedtime_minute"] = max(0, min(59, int(patch["bedtime_minute"])))
+        if "wake_hour" in patch:
+            self.bedtime["wake_hour"] = max(0, min(23, int(patch["wake_hour"])))
+        if "wake_minute" in patch:
+            self.bedtime["wake_minute"] = max(0, min(59, int(patch["wake_minute"])))
+        if "days" in patch and isinstance(patch["days"], list):
+            self.bedtime["days"] = sorted({int(d) for d in patch["days"] if 1 <= int(d) <= 7})
+        if "sleep_timer_minutes" in patch:
+            self.bedtime["sleep_timer_minutes"] = max(0, min(240, int(patch["sleep_timer_minutes"])))
+
+    async def _async_trigger_ha_entity(self, entity_id: str) -> None:
+        eid = (entity_id or "").strip()
+        if not eid or "." not in eid:
+            return
+        domain = eid.split(".", 1)[0]
+        try:
+            if domain == "script":
+                await self.hass.services.async_call("script", "turn_on", {"entity_id": eid}, blocking=False)
+            elif domain == "scene":
+                await self.hass.services.async_call("scene", "turn_on", {"entity_id": eid}, blocking=False)
+            else:
+                await self.hass.services.async_call("homeassistant", "turn_on", {"entity_id": eid}, blocking=False)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("HassClock bedtime action %s failed: %s", eid, err)
+
+    async def async_set_bedtime_active(self, active: bool) -> None:
+        """Toggle Sleep / Bedtime mode on a Companion phone or Standalone HA entry."""
+        desired = bool(active)
+        if self.is_companion:
+            await self.async_queue_command({"type": "set_bedtime_active", "active": desired})
+        else:
+            self.bedtime_active = desired
+            self.bedtime["active"] = desired
+            await self._async_save()
+            self._notify()
+            action_ent = self.bedtime.get("ha_bedtime_entity" if desired else "ha_wake_entity", "")
+            if action_ent:
+                await self._async_trigger_ha_entity(str(action_ent))
+        self.hass.bus.async_fire(
+            EVENT_HASSCLOCK_ALARM,
+            {
+                "entry_id": self.entry.entry_id,
+                "name": self.name,
+                "mode": self.mode,
+                "event": "bedtime_on" if desired else "bedtime_off",
+                "person": self.person_entity,
+                "device_name": self.device_name,
+                "alarm_id": "",
+                "next_alarm": self.next_alarm_dt.isoformat() if self.next_alarm_dt else None,
+                "bedtime_active": self.bedtime_active,
+            },
+        )
+
+    async def async_update_bedtime(self, patch: dict[str, Any]) -> None:
+        """Update bedtime schedule, effects, sound, or active state (Companion & Standalone)."""
+        if not patch:
+            return
+        if set(patch.keys()) == {"active"}:
+            await self.async_set_bedtime_active(bool(patch["active"]))
+            return
+        if self.is_companion:
+            await self.async_queue_command({"type": "update_bedtime", **patch})
+            return
+        self._apply_bedtime_patch(patch)
+        if "active" in patch:
+            self.bedtime_active = bool(patch["active"])
+            self.bedtime["active"] = self.bedtime_active
         await self._async_save()
         self._notify()
 
