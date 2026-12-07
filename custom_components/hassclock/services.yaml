@@ -1,0 +1,118 @@
+create_alarm:
+  name: Create alarm
+  description: Create a new alarm on a HassClock companion phone (applied on next sync).
+  fields:
+    entry_id:
+      name: Entry ID
+      description: Optional HassClock config entry ID (defaults to first companion entry).
+      selector:
+        text:
+    hour:
+      name: Hour
+      required: true
+      default: 7
+      selector:
+        number:
+          min: 0
+          max: 23
+    minute:
+      name: Minute
+      required: true
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 59
+    days:
+      name: Repeat days (1=Mon .. 7=Sun)
+      default: [1, 2, 3, 4, 5]
+      selector:
+        object:
+    label:
+      name: Label
+      default: ""
+      selector:
+        text:
+    enabled:
+      name: Enabled
+      default: true
+      selector:
+        boolean:
+
+delete_alarm:
+  name: Delete alarm
+  description: Delete an alarm on a HassClock companion phone.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    alarm_id:
+      name: Alarm ID
+      required: true
+      selector:
+        text:
+
+set_alarm:
+  name: Update alarm
+  description: Toggle, reschedule, rename, or skip an alarm (works for both companion and standalone entries).
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+    alarm_id:
+      name: Alarm ID
+      selector:
+        text:
+    enabled:
+      name: Enabled
+      selector:
+        boolean:
+    hour:
+      name: Hour
+      selector:
+        number:
+          min: 0
+          max: 23
+    minute:
+      name: Minute
+      selector:
+        number:
+          min: 0
+          max: 59
+    label:
+      name: Label
+      selector:
+        text:
+    skip_next:
+      name: Skip next
+      selector:
+        boolean:
+
+snooze:
+  name: Snooze active alarm
+  description: Snooze a ringing alarm (both standalone and companion phone).
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+
+dismiss:
+  name: Dismiss active alarm
+  description: Dismiss/stop a ringing alarm (both standalone and companion phone).
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:
+
+test_alarm:
+  name: Test alarm
+  description: Trigger a short test sequence on a standalone HassClock alarm.
+  fields:
+    entry_id:
+      name: Entry ID
+      selector:
+        text:

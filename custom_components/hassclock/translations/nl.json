@@ -1,0 +1,66 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HassClock toevoegen",
+        "description": "Kies of je een HassClock Android-telefoon wilt koppelen (tweerichtingssync) of een zelfstandige Home Assistant-wekker wilt aanmaken.",
+        "data": {
+          "mode": "Modus"
+        }
+      },
+      "companion": {
+        "title": "HassClock Telefoon-koppeling",
+        "description": "Maakt een eigen Home Assistant-apparaat en webhook aan voor de HassClock Android-app (werkt voor zowel admin als gewone gebruikers).",
+        "data": {
+          "name": "Naam apparaat / persoon",
+          "person_entity": "Persoon (optioneel)"
+        }
+      },
+      "standalone": {
+        "title": "Zelfstandige Home Assistant-wekker",
+        "description": "Draait een 3-fase slimme wekker (zonsopgang, audio fade-in, optionele TTS en escalatie) volledig in Home Assistant.",
+        "data": {
+          "name": "Naam wekker",
+          "alarm_time": "Wekkertijd",
+          "days": "Herhaaldagen",
+          "lights": "Wake-up lampen",
+          "pre_alarm_minutes": "Duur zonsopgang (minuten)",
+          "media_player": "Speaker (media_player)",
+          "media_uri": "Media-URI (playlist / radio / Spotify)",
+          "target_volume": "Doelvolume",
+          "person_entity": "Alleen afgaan als persoon thuis is",
+          "workday_entity": "Werkdag-sensor (optioneel)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HassClock-opties",
+        "data": {
+          "person_entity": "Persoon",
+          "lights": "Wake-up lampen",
+          "pre_alarm_minutes": "Duur zonsopgang (minuten)",
+          "media_player": "Speaker (media_player)",
+          "media_uri": "Media-URI",
+          "target_volume": "Doelvolume",
+          "volume_ramp_seconds": "Volume-opbouw (seconden)",
+          "snooze_minutes": "Sluimerduur (minuten)",
+          "max_snoozes": "Max. keer sluimeren (0 = onbeperkt)",
+          "escalation_minutes": "Escalatie na (minuten, 0 = uit)",
+          "weather_temp_entity": "Buitentemperatuur-sensor (vorst eerder wekken)",
+          "frost_threshold": "Vorstdrempel (°C)",
+          "frost_offset_minutes": "Eerder wekken bij vorst (minuten)",
+          "tts_entity": "TTS-stem (optionele ochtendmelding)",
+          "tts_message": "TTS-bericht ({name}, {time})",
+          "tts_delay_seconds": "TTS-vertraging na start wekker (seconden)",
+          "skip_condition_entity": "Overslaan-conditie entity",
+          "skip_condition_state": "Overslaan bij waarde (kommagescheiden)",
+          "pre_script": "Voor-alarm script",
+          "main_script": "Hoofd-alarm script"
+        }
+      }
+    }
+  }
+}

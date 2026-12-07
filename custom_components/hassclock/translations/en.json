@@ -1,0 +1,66 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add HassClock",
+        "description": "Choose whether to connect a HassClock Android phone (bidirectional sync) or create a standalone Home Assistant smart alarm clock.",
+        "data": {
+          "mode": "Mode"
+        }
+      },
+      "companion": {
+        "title": "HassClock Phone Companion",
+        "description": "Creates a dedicated Home Assistant device and webhook for your HassClock Android app (works for both admin and non-admin users).",
+        "data": {
+          "name": "Device / person name",
+          "person_entity": "Person entity (optional)"
+        }
+      },
+      "standalone": {
+        "title": "Standalone Home Assistant Alarm",
+        "description": "Runs a 3-phase smart alarm (sunrise light, media fade-in, optional TTS & escalation) natively inside Home Assistant.",
+        "data": {
+          "name": "Alarm name",
+          "alarm_time": "Alarm time",
+          "days": "Repeat days",
+          "lights": "Wake-up lights",
+          "pre_alarm_minutes": "Sunrise duration (minutes)",
+          "media_player": "Speaker (media_player)",
+          "media_uri": "Media URI (playlist / radio / Spotify)",
+          "target_volume": "Target volume",
+          "person_entity": "Only ring when person is home",
+          "workday_entity": "Workday binary sensor (optional)"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HassClock Options",
+        "data": {
+          "person_entity": "Person entity",
+          "lights": "Wake-up lights",
+          "pre_alarm_minutes": "Sunrise duration (minutes)",
+          "media_player": "Speaker (media_player)",
+          "media_uri": "Media URI",
+          "target_volume": "Target volume",
+          "volume_ramp_seconds": "Volume ramp (seconds)",
+          "snooze_minutes": "Snooze duration (minutes)",
+          "max_snoozes": "Max snoozes (0 = unlimited)",
+          "escalation_minutes": "Escalation after (minutes, 0 = off)",
+          "weather_temp_entity": "Outdoor temperature sensor (frost early-wake)",
+          "frost_threshold": "Frost threshold (°C)",
+          "frost_offset_minutes": "Early wake on frost (minutes)",
+          "tts_entity": "TTS engine (optional morning briefing)",
+          "tts_message": "TTS message ({name}, {time})",
+          "tts_delay_seconds": "TTS delay after alarm starts (seconds)",
+          "skip_condition_entity": "Skip condition entity (e.g. input_select.house_mode)",
+          "skip_condition_state": "Skip when state is (comma-separated)",
+          "pre_script": "Pre-alarm script",
+          "main_script": "Main alarm script"
+        }
+      }
+    }
+  }
+}
