@@ -379,6 +379,7 @@ class HassClockCoordinator:
 
         self._listeners: list[Callable[[], None]] = []
         self._alarm_list_listeners: list[Callable[[], None]] = []
+        self._last_ringing_speaker: str = ""
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
@@ -565,14 +566,17 @@ class HassClockCoordinator:
         elif event == "ringing":
             self.status = STATUS_RINGING
             self.active_phase = PHASE_MAIN_ALARM
+            self._last_ringing_speaker = self._resolve_companion_speaker(self.active_alarm_id)
         elif event == "snoozed":
             self.status = STATUS_SNOOZED
             self.active_phase = PHASE_NONE
             self.snooze_count += 1
+            await self._async_stop_companion_speaker(self.active_alarm_id)
         elif event == "dismissed":
             self.status = STATUS_DISMISSED
             self.active_phase = PHASE_NONE
             self.snooze_count = 0
+            await self._async_stop_companion_speaker(self.active_alarm_id)
         elif event == "bedtime_on":
             self.bedtime_active = True
             self.bedtime["active"] = True
@@ -1362,8 +1366,39 @@ class HassClockCoordinator:
         if self.status == STATUS_RINGING:
             await self.async_dismiss()
 
+    def _resolve_companion_speaker(self, alarm_id: str) -> str:
+        """Return the HA media_player entity_id for a companion alarm, if configured as ha_speaker."""
+        rec = self.phone_alarms.get(alarm_id) if alarm_id else None
+        if rec and rec.speaker_type == "ha_speaker" and rec.speaker_entity_id:
+            return rec.speaker_entity_id.strip()
+        return self._last_ringing_speaker
+
+    async def _async_stop_companion_speaker(self, alarm_id: str) -> None:
+        """Stop the HA speaker started by a companion alarm (with a 3s retry for slow-starting players like Music Assistant)."""
+        player = self._resolve_companion_speaker(alarm_id)
+        self._last_ringing_speaker = ""
+        if not player:
+            return
+        try:
+            await self.hass.services.async_call("media_player", "media_stop", {"entity_id": player})
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("HassClock (%s): failed to stop speaker %s: %s", self.name, player, err)
+
+        async def _retry_stop() -> None:
+            try:
+                await asyncio.sleep(3)
+                if self.status in (STATUS_DISMISSED, STATUS_SNOOZED, STATUS_IDLE) and self.hass.states.is_state(player, "playing"):
+                    await self.hass.services.async_call("media_player", "media_stop", {"entity_id": player})
+            except asyncio.CancelledError:
+                return
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("HassClock (%s): retry stop on %s failed: %s", self.name, player, err)
+
+        self._track_task(self.hass.async_create_task(_retry_stop()))
+
     async def async_snooze(self, override_minutes: int | None = None) -> None:
         if self.is_companion:
+            await self._async_stop_companion_speaker(self.active_alarm_id)
             await self.async_queue_command({"type": "snooze"})
             return
         max_snz = int(self._cfg(CONF_MAX_SNOOZES, 3) or 3)
@@ -1387,6 +1422,7 @@ class HassClockCoordinator:
 
     async def async_dismiss(self) -> None:
         if self.is_companion:
+            await self._async_stop_companion_speaker(self.active_alarm_id)
             await self.async_queue_command({"type": "dismiss"})
             return
         self._cancel_tasks()
